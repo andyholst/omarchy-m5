@@ -21,6 +21,7 @@ skip). This index is the fuller map.
 
 ## Build & install
 
+- **[`boards/j714s-mac17-9.md`](boards/j714s-mac17-9.md)** - install steps for this MacBook Pro 14-inch M5 Pro (Mac17,9, J714s).
 - **[`bringup.md`](bringup.md)** - the tethered dev loop (`make` targets, macOS
   quirks) and the **one-time on-device install** (partitioning + `kmutil`),
   including resize / re-install.
