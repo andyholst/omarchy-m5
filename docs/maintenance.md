@@ -2,6 +2,14 @@
 
 Pull requests and issues on this repo: what came in, what we did, where it stands. Newest first.
 
+## 2026-11-27 to 2026-11-28: #35 to #37
+
+| Item | Who | What happened | State |
+| --- | --- | --- | --- |
+| [#35](https://github.com/betizzel/omarchy-m5/pull/35) kernel v272-26 candidate: speaker V/I sense from a driver-owned ring (linux 0014-0017) | betizzel | Backport of aurora-silicon/linux #3084 (four commits, unchanged). Checked here: the patches are those commits, speakerguardd untouched, merges cleanly. Includes 0013, so it replaces the unpublished v272-25 | waiting on the owner's review, then a build on ush and one boot on our J714s (camera indicator plus the sense test) |
+| [#36](https://github.com/betizzel/omarchy-m5/issues/36) J714c test report (27.2 stub, v272-20 + J714c patches) | XY55bqg6iAw8ttP | 18 CPUs, G17C GPU on Mesa e705 (the j714s2 pin falls back to llvmpipe), 120 Hz panel, a Dell U4025QW over Thunderbolt at 5120x2160@60 with its USB hubs, Touch ID, camera frames, mics, jack, Wi-Fi/Bluetooth, s2idle. Recorded under "Other M5 boards" | closed with the record |
+| [#37](https://github.com/betizzel/omarchy-m5/pull/37) J714c board DT and Aura rows (linux 0014-0019, aura 0010-0011) | XY55bqg6iAw8ttP | DT and Aura rows keyed on `apple,j714c`; 0019 also touches `t6050-peripherals.dtsi`. He reports the J714s, J716c, K116s, J775c, K114s and J716s DTBs byte-identical with and without it. Numbers 0014+ collide with #35, so one of the two is renumbered on merge. He found that the v272-25 recipe's patch checksum was stale: fixed (6e25c18), the build on ush had used the right value | waiting on the owner's review; merge after #35, renumbered, and check the DTBs on ush |
+
 ## 2026-11-26: release 11
 
 | Item | Who | What happened | State |
@@ -26,7 +34,7 @@ Pull requests and issues on this repo: what came in, what we did, where it stand
 | Upstream: [omacom/omarchy-mac-installer#228](https://github.com/omacom/omarchy-mac-installer/pull/228) Finish setup text; [#229](https://github.com/omacom/omarchy-mac-installer/pull/229) boot mounts (allanclempe, for #219) | TripleU613; allanclempe | #228 opened from TripleU613's fork; allanclempe opened #229 after the #219 comment | both open, no review yet |
 | [#34](https://github.com/betizzel/omarchy-m5/issues/34) `omarchy update` stops on a file conflict | this repo (update-check run 45482512120) | libva-v4l2_request-avd -2 (2026-11-18) ships `aurora_drv_video.so`, as our firmware j714s14-15 did. Firmware j714s16 (a7a463a) drops ours and depends on it; on our J714s pacman -U swapped the owner, 60/60 frames match software decoding, `pacman -Syu --downloadonly` has no conflict. Published as prerelease firmware-j714s16 with the steps; README notice | open until release 10 |
 | Local work folders lost | this repo | The work PC's `~/m5` (test plans, the watch queue, built v272-18/j714s15 packages) was deleted for space; builds and packages now live on ush, notes in the repo. The packages rebuild from the recipes here | done |
-| [#12](https://github.com/betizzel/omarchy-m5/issues/12#issuecomment-7155855486) J714c status and offer; K114s result for the DCP patches | XY55bqg6iAw8ttP, chrisohearn | J714c (M5 Max 14-inch) runs Omarchy daily on a 27.3 stub; speakers and a Thunderbolt display do not work. Asked for a test report issue and PRs based on v272-19, admitted like the J716s. K114s: linux 0001/0002 (DCP) boot clean; the fw27 panel VRR patch crashes the OLED DCP and is already dropped in v272-19 | waiting on the J714c report and PRs |
+| [#12](https://github.com/betizzel/omarchy-m5/issues/12#issuecomment-7155855486) J714c status and offer; K114s result for the DCP patches | XY55bqg6iAw8ttP, chrisohearn | J714c (M5 Max 14-inch) runs Omarchy daily on a 27.3 stub; speakers and a Thunderbolt display do not work. Asked for a test report issue and PRs based on v272-19, admitted like the J716s. K114s: linux 0001/0002 (DCP) boot clean; the fw27 panel VRR patch crashes the OLED DCP and is already dropped in v272-19 | report in [#36](https://github.com/betizzel/omarchy-m5/issues/36), PR [#37](https://github.com/betizzel/omarchy-m5/pull/37) |
 | v272-20 kernel: idle power (#2190), N1 sleep gating (#3110), centauri fixes (#3120) | aurora-silicon/linux upstream | Re-pinned on main 7a4afed5b4d1, same 11 patches (0006 context-only fix). Booted on our J714s with the owner: Wi-Fi, s2idle, camera, speaker protection, VA-API pass; WFI idle on. CI update-check 45654077437 passed. v272-19 kept as the Limine fallback | published to [omarchy-m5] 2026-11-25 |
 
 ## 2026-11-16 to 2026-11-17: #21 to #26
