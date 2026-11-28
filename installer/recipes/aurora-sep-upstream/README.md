@@ -8,6 +8,17 @@ GPL-2.0-only. With [`../libfprint-aurora`](../libfprint-aurora) it lets an
 owner opt in to Touch ID. The image itself never writes Secure Enclave or xART
 state.
 
+> **Changed 2026-11-28 (pkgrel 3, [#39](https://github.com/betizzel/omarchy-m5/issues/39)):** the
+> `apple_sep` driver in the image's kernels (aurora-silicon/linux `7f00dc6bc52c`, and v272-20 before it)
+> no longer has `xart_writes` or `provision_keybag`; it logs `unknown parameter ... ignored` and opens
+> the xART store writable on every load ("SEP writes are always on", `drivers/soc/apple/sep.rs`), with
+> its xART guard at level 1 on the M5 (`profile.rs`, T6050 inherits T6040). So the options below never
+> made a load read-only on these kernels: a manual `modprobe apple_sep` provisioned the identity keybag
+> and rewrote one xART record on a J714c (#39). Since pkgrel 3, `aurora-sep-xart.conf` refuses every
+> load (`install apple_sep /bin/false`) until the owner opts in, and step 2 no longer loads the driver.
+> The text below that describes `xart_writes=0` loads is history for older kernels.
+
+
 Citations are `file:line` at `8679514f4dff`. Paths under `tools/aurora-sep/`
 are given without that prefix, and `XART-SAFETY.md` is shipped as
 `/usr/share/doc/aurora-sep/XART-SAFETY.md`.
@@ -108,17 +119,17 @@ leave macOS with FileVault unable to unlock its disk, which needs a DFU restore
 that erases the Mac. Without FileVault, macOS resets its keychain and Touch ID
 (omarchy-mac `entrypoints/enable-fingerprint:82-94` at `ea0097a5`).
 
-### 2. Check read-only, then reboot
+### 2. Check, without loading the driver
 
-Nothing below writes enclave or xART state.
+Nothing below writes enclave or xART state. Do not load `apple_sep` to "check read-only": on the
+image's kernels every load opens the xART store writable (see the note at the top). Since pkgrel 3
+`modprobe apple_sep` fails here on purpose until you opt in.
 
-    sudo modprobe apple_sep        # options from /usr/lib/modprobe.d/aurora-sep-xart.conf
     sudo aurora-sep status         # reads only, never opens /dev/sep-bio (README.md:201-219)
     sudo python3 /usr/lib/aurora-sep/apfs-xart-inspect.py /dev/disk/by-partlabel/iBootSystemContainer
     sudo aurora-touchid-setup --check   # report only, write nothing (aurora-touchid-setup:5, 1105)
 
-Expect `aurora-sep status` to show `xart disabled` and keybag `unknown` or
-`missing`. `apfs-xart-inspect.py` must resolve one `.gl` extent; it reads
+With the driver not loaded, `aurora-sep status` has no driver state to show. `apfs-xart-inspect.py` must resolve one `.gl` extent; it reads
 metadata only (`apfs-xart-inspect.py:1-8`, `README.md:73-80`). `--check`
 should name `apple/mesacal-j714s.bin` and `apple/msrk-j714s.bin`, the sensor
 node's `firmware-name` (`arch/arm64/boot/dts/apple/t6050-j714s.dts:522`), and say
@@ -222,8 +233,8 @@ It backs up the gigalocker extent, the host files and `/var/lib/fprint` first
     sudo rm /etc/modprobe.d/aurora-sep-xart.conf
     sudo reboot
 
-After the reboot nothing loads the driver. A manual `sudo modprobe apple_sep`
-attaches read-only again, and `aurora-sep status` shows `xart disabled`.
+After the reboot nothing loads the driver, and a manual `sudo modprobe apple_sep`
+is refused again (pkgrel 3 and later).
 
 The Linux identity keybag stays in the enclave's records, and so do its
 anti-replay state and the record rewritten when the keybag was created. The

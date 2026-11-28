@@ -18,7 +18,7 @@ pkgname=aurora-sep
 _commit=8679514f4dff40a7c907daf834208e6afca427f1
 _short=${_commit:0:12}
 pkgver=1.17.g${_short}
-pkgrel=2
+pkgrel=3
 pkgdesc="Loader and Touch ID integration for the Apple SEP driver (read-only unless the owner opts in)"
 url="https://github.com/aurora-silicon/linux/tree/${_commit}/tools/aurora-sep"
 arch=(any)
@@ -68,9 +68,9 @@ sha256sums=('13aae91619958aece2d080d99db316a0534bf972b8b2eb08801a9c9c3e091285'
             'b20ec9e7a46bd3fe970ec8b79e46a3780bf7ad5b167e0d358c7f6bf34ee8b875'
             '52020e636e62b60f0c3e6251c3b67b8a8c409bff0486bc3463f356fd3073384b'
             '9b69126bd6cb107c761ff84b33162bb86021362be3f0c99304ef797e2073f870'
-            '97385185c62fbc5ea3fe0307a1151517124ae618b21412cfe25fae7c072fa903'
+            'b10689c7daabba2c44a03e6d03852465526e78f9d903e40a7069cfcf5212ac15'
             '94762af4819c128072a6d734e361de8b3308e7894cff91fb2a3deb4660c7c857'
-            '02abb1dba8bb9d3e82db583169aead4ec87dec535900b91da0b802742aed917a'
+            'a456d7c16fbd3f6417b9df3c2f45f7089c23a55d122a06028582f376267e4d75'
             '3f98406f7ee165d386b45cfc38edb2abefd60fb29fa7152410e752b1d12ba048')
 
 prepare() {
@@ -141,6 +141,7 @@ package() {
     return 1
   fi
   grep -qx 'options apple_sep xart_writes=0 provision_keybag=0' "$pkgdir/usr/lib/modprobe.d/aurora-sep-xart.conf"
+  grep -qx 'install apple_sep /bin/false' "$pkgdir/usr/lib/modprobe.d/aurora-sep-xart.conf"
   if [[ -e $pkgdir/etc || -d $pkgdir/usr/lib/systemd/system-preset ]] ||
     find "$pkgdir/usr/lib/systemd/system" -name '*.wants' | grep -q .; then
     echo "the package enables a unit" >&2
