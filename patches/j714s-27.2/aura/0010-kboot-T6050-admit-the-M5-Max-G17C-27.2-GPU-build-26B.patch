@@ -1,0 +1,60 @@
+From 3d8496e05ba6da8a4941a9de289bca76c6ce1baa Mon Sep 17 00:00:00 2001
+From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
+Date: Thu, 26 Nov 2026 00:39:16 +0100
+Subject: [PATCH 10/11] kboot: T6050: admit the M5 Max (G17C) 27.2 GPU build
+ (26B123)
+
+The J714c on the 27.2 stub loads the second GFX/GFX1 images of
+armfw_g17x/armfw1_g17x (61B4CD74 / D93B638C). Same record offsets as
+the G17S 26B123 row; digest from the IPSW, by the method that
+reproduces the G17S 26B123 and G17C 26C5035r rows. The kernel side,
+the same digest in drm/asahi hw/t6050.rs, is already in
+aurora-silicon/linux 7a4afed5 (v272-20).
+
+Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
+---
+ src/kboot_gpu.c | 21 +++++++++++++++++++--
+ 1 file changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/src/kboot_gpu.c b/src/kboot_gpu.c
+index d44fcdd..0dd4590 100644
+--- a/src/kboot_gpu.c
++++ b/src/kboot_gpu.c
+@@ -4018,7 +4018,7 @@ static const struct {
+         u32 fill[8][2];
+         u8 sha[32];
+         char name[8];
+-    } build[5];
++    } build[6];
+ } t6050_gpu = {
+     /* The UAT ranges (base, size), then the bounds of both roles' __DATA and SRO */
+     {"gpu-region-base", "gpu-region-size", "gfx-shared-region-base", "gfx-shared-region-size",
+@@ -4103,7 +4103,24 @@ static const struct {
+       {0xb7, 0x97, 0x17, 0x83, 0x72, 0xd1, 0xde, 0xb2, 0x8b, 0x56, 0xb5,
+        0xcc, 0x43, 0xe6, 0x45, 0xb1, 0x09, 0x88, 0x60, 0xc1, 0x6d, 0x69,
+        0x1f, 0x59, 0x91, 0xc1, 0xad, 0x8a, 0xfd, 0x5c, 0x07, 0xeb},
+-      "26C5035"}},
++      "26C5035"},
++     /*
++      * 26B123 (27.2) G17C, the M5 Max (J714c): the restore image's second GFX and GFX1 images
++      * (61B4CD74 / D93B638C), 26B123's record offsets, digest computed from the IPSW with the
++      * method that reproduces the G17S 26B123 and G17C 26C5035r rows above.
++      */
++     {{{0x224, 4},
++       {0x23c, 8},
++       {0x49764, 0x740},
++       {0x49ea4, 0x231},
++       {0x50224, 4},
++       {0x5023c, 8},
++       {0x9d1ec, 0x740},
++       {0x9d92c, 0x231}},
++      {0x66, 0x48, 0xec, 0xe7, 0xe8, 0xc6, 0xb7, 0xb8, 0x28, 0x44, 0x36,
++       0x8f, 0x0e, 0x07, 0x5a, 0x21, 0x80, 0xa0, 0x8c, 0xa3, 0x5f, 0xee,
++       0xd0, 0xb6, 0xe3, 0xf5, 0x48, 0x71, 0x0d, 0x4d, 0xdb, 0x81},
++      "26B123"}},
+ };
+ extern void aura_sha256(const void *data, size_t size, u8 digest[32]);
+ 
+-- 
+2.56.0
+
