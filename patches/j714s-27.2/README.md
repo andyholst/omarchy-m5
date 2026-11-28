@@ -251,6 +251,29 @@ camera streams 1080p on 2224_01, ANE device present. Not yet: s2idle and HDMI af
 
 Release 1 was built on linux `572eb88e8642` and Aura `2232ae7a` (git history of this file).
 
+## J714c (14" M5 Max): linux 0014-0019, aura 0010-0011
+
+Support for the J714c (Mac17,7, `apple,j714c`) on the 27.2 stub, from one J714c (XY55bqg6iAw8ttP; test report #36).
+All of it is device tree or a board row, so the J714s DTB is byte-identical with and without it (checked on the
+v272-25 base, with the other T6050 boards: J716c, K116s, J775c, K114s, J716s). Numbers continue the current series
+(0001-0013); 0019 includes the J714s HDMI port dtsi that 0005 adds, so it needs the series applied first.
+0014-0018 add the pieces one at a time to the DT already upstream (#1984); 0019 then rebuilds the whole board DT from
+the J714s's, which supersedes their text, so they stay as the record of what each part was checked against.
+
+| # | What | Whose |
+| --- | --- | --- |
+| linux 0014 | SEP and Touch ID: SEP/mesa nodes with the J714c's `mesacal-j714c`/`msrk-j714c` names, the sensor's data-ready pin. The SoC-wide SEP profile is upstream (aurora-silicon/linux #2631), so no driver change | XY55bqg6iAw8ttP |
+| linux 0015 | `apple,high-power-mode` (CLPC High Power to the SMC, upstream #2056) | XY55bqg6iAw8ttP |
+| linux 0016 | GPU and internal panel hand-off: the J714s GPU/panel dtsi, so Aura's T6050 path finds the `gpu` alias | XY55bqg6iAw8ttP |
+| linux 0017 | Jack, microphones and AOP; the six amps are described but kept off (jack-only card) | XY55bqg6iAw8ttP |
+| linux 0018 | `ps_fab1_soc` always on, as the J714s | XY55bqg6iAw8ttP |
+| linux 0019 | The board DT: `t6050-j714c.dts` built from `t6050-j714s.dts` with the J714c's own values (generated; regenerate, don't hand-edit) | XY55bqg6iAw8ttP |
+| aura 0010 | T6050 G17C 27.2 (26B123) GPU build row | XY55bqg6iAw8ttP |
+| aura 0011 | J714c ISP row (sensor 0x73) | XY55bqg6iAw8ttP |
+
+Not taken: the J714s's deep-sleep map (the M5 Pro's); the J714c stays on s2idle. Speakers stay off until a J714c
+speaker profile exists.
+
 ## Kernel patches (`linux/`, apply in order with `git am` or `patch -Np1`)
 
 | # | What | Whose |

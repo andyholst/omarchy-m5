@@ -1,0 +1,35 @@
+From 67fedcab0ecdd52149d13e4d5466f7cd2393e17d Mon Sep 17 00:00:00 2001
+From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
+Date: Sat, 28 Nov 2026 22:05:22 +0100
+Subject: [PATCH 11/11] kboot: T6050: give the J714c camera its ISP row (27.2)
+
+The J714c (14-inch M5 Max) ADT isp0 reports sensor-type 0x73 and
+cam-connections-scheme 0x10; its 26B123 device tree template is the
+J714sAP's apart from the sensor type. Without a row dt_set_t6050_isp()
+leaves the ISP disabled. The firmware segments are still checked at boot.
+
+Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
+---
+ src/kboot.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/kboot.c b/src/kboot.c
+index 46adf75..88bdf3b 100644
+--- a/src/kboot.c
++++ b/src/kboot.c
+@@ -9433,6 +9433,12 @@ static const struct {
+      * the IPSW's isp_bni/adc-nyx-sck11pm; its K116 connection table has one FrontRGB IMX958.
+      */
+     {"apple,k116s", 0xbc, V27_2},
++    /*
++     * J714c on the 27.2 stub (26B123): ADT isp0 sensor-type 's' (0x73), cam-connections-scheme
++     * 0x10; the J714cAP 26B123 device tree template is the J714sAP's apart from the sensor type.
++     * The firmware segments are checked at boot as for the other rows.
++     */
++    {"apple,j714c", 0x73, V27_2},
+ };
+ 
+ static int dt_set_t6050_isp(const char **why)
+-- 
+2.56.0
+

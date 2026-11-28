@@ -1,0 +1,33 @@
+From ae7e213ad36737b604c0aad68c8d26e4e95a5943 Mon Sep 17 00:00:00 2001
+From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
+Date: Thu, 26 Nov 2026 01:49:12 +0100
+Subject: [PATCH 18/19] arm64: dts: apple: t6050-j714c: keep FAB1_SOC on
+
+The J714c enables ps_fab1_soc for the video decoder but lets genpd gate
+it, and every attempt fails ("PS fab1_soc: Failed to reach power state
+0x0", repeating). macOS turns FAB1_SOC on once at boot and never gates
+it; the J714s marks it apple,always-on. Do the same: on one J714c the
+errors are gone.
+
+Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
+---
+ arch/arm64/boot/dts/apple/t6050-j714c.dts | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/apple/t6050-j714c.dts b/arch/arm64/boot/dts/apple/t6050-j714c.dts
+index c3eddb118..ea5ec5cb5 100644
+--- a/arch/arm64/boot/dts/apple/t6050-j714c.dts
++++ b/arch/arm64/boot/dts/apple/t6050-j714c.dts
+@@ -533,7 +533,9 @@ &pmgr4 {
+ 	status = "okay";
+ };
+ 
++/* macOS turns FAB1_SOC on once at boot and never gates it (as on the J714s). */
+ &ps_fab1_soc {
++	apple,always-on;
+ 	status = "okay";
+ };
+ 
+-- 
+2.56.0
+
