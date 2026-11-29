@@ -2,7 +2,7 @@
 
 A signed pacman repository on the release [`repo-aarch64`](https://github.com/betizzel/omarchy-m5/releases/tag/repo-aarch64).
 It serves our tested builds of the J714s boot and graphics packages: `linux-aurora`, `omarchy-aurora-firmware`,
-`m1n1-aurora`, `hyprland-m5`, `mesa-aurora` and `vulkan-aurora` (since 2026-11-27), plus the optional
+`m1n1-aurora`, `hyprland-m5`, `mesa-aurora` and `vulkan-aurora` (since 2026-11-27), `aurora-sep` (since 2026-11-29), plus the optional
 `omarchy-brightness-auto` and `wluma`. With it on, `omarchy update` brings new J714s builds like any other
 package, with no manual `pacman -U`.
 
@@ -19,6 +19,12 @@ omarchy update
 **Turned it on before 2026-11-27?** Run `bash enable` once more (the same three lines). The older script kept
 `mesa-aurora` and `vulkan-aurora` pinned, so `omarchy update` stays on the j714s2 Mesa, which draws in software on
 the M5 Pro. The new run unpins them and installs the GPU build (e705eca833f).
+
+**Turned it on before 2026-11-29?** Run `bash enable` once more. The older script kept `aurora-sep` pinned, so
+`omarchy update` doesn't install aurora-sep 1.17-3. That version refuses to load the Touch ID driver
+(`apple_sep`) until the owner opts in, because this kernel's driver ignores the old read-only options and always
+opens the Secure Enclave's storage writable ([#39](https://github.com/betizzel/omarchy-m5/issues/39)). If Touch ID
+is already set up, your opt-in file in `/etc/modprobe.d/` stays in charge and nothing changes.
 
 What `enable` does, and why it's safe:
 

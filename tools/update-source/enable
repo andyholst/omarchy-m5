@@ -2,7 +2,8 @@
 # Turn on the [omarchy-m5] package repository on a J714s installed from this repo's images.
 #
 # After this, `omarchy update` installs our tested builds of the J714s boot and graphics packages
-# (linux-aurora, omarchy-aurora-firmware, m1n1-aurora, hyprland-m5, mesa-aurora, vulkan-aurora) from
+# (linux-aurora, omarchy-aurora-firmware, m1n1-aurora, hyprland-m5, mesa-aurora, vulkan-aurora,
+# aurora-sep) from
 # https://github.com/betizzel/omarchy-m5/releases/tag/repo-aarch64, signed with key
 # E86FAF980FDC450871B7EA99FCA533429F69AE22.
 #
@@ -25,9 +26,9 @@ BASE=https://github.com/betizzel/omarchy-m5/releases/download/repo-aarch64
 SNIPPET=/etc/pacman.d/omarchy-m5.conf
 CONF=/etc/pacman.conf
 MARKER="Include = $SNIPPET"
-SERVED=(linux-aurora omarchy-aurora-firmware m1n1-aurora hyprland-m5 mesa-aurora vulkan-aurora)
+SERVED=(linux-aurora omarchy-aurora-firmware m1n1-aurora hyprland-m5 mesa-aurora vulkan-aurora aurora-sep)
 # The image's other pins (release 10's pacman.conf minus SERVED).
-PINNED=(aurora-sep aurora-speaker-upgrade libfprint-aurora omarchy omarchy-mac omarchy-mac-boot omarchy-settings speakerguardd-v2 uboot-aurora)
+PINNED=(aurora-speaker-upgrade libfprint-aurora omarchy omarchy-mac omarchy-mac-boot omarchy-settings speakerguardd-v2 uboot-aurora)
 
 if [[ $EUID -eq 0 ]]; then SUDO=(); user=${SUDO_USER:-root}; else SUDO=(sudo); user=$USER; fi
 home=$(getent passwd "$user" | cut -d: -f6)

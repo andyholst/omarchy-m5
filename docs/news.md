@@ -2,6 +2,16 @@
 
 Newest first. The full work notes are in [work/](work/).
 
+**2026-11-29, through `omarchy update`:** **kernel v272-27** and **aurora-sep 1.17-3**. Speaker protection now reads
+each amplifier's own sense signal through PipeWire restarts (Erik Bourget's aurora-silicon/linux #3084, backported in
+[#35](https://github.com/betizzel/omarchy-m5/pull/35)); before it, a restart could leave the protection modelling the
+wrong speakers. The left-front port gets back the pin our HDMI patch had reserved (found by XY55bqg6iAw8ttP on the
+J714c, [#39](https://github.com/betizzel/omarchy-m5/issues/39)). The camera turns on upstream's on-display indicator.
+Deep sleep is off on the 15-core M5 Pro until its wake is fixed (aurora-silicon/linux #3419). aurora-sep 1.17-3
+refuses to load the Touch ID driver until the owner opts in (#39); turned on `[omarchy-m5]` before today? Run
+`bash enable` once more ([how](../tools/update-source/README.md)). Booted on our J714s: 15 CPUs, no failed units,
+Wi-Fi, Touch ID, camera, and the speaker sense test passes.
+
 **The image: [omarchy-j714s 11](https://github.com/betizzel/omarchy-m5/releases/tag/omarchy-j714s-11)** (prerelease,
 2026-11-27, not yet installed from scratch on hardware): kernel v272-23, Mesa/Vulkan e705eca833f (the desktop on the
 GPU), hyprland-m5 0.57.2-5, firmware j714s16-4 (microphones, Wi-Fi power save, s2idle default), auto-brightness. Every
