@@ -1,7 +1,7 @@
-From e7f492106339b295bd2fd28b95137dd79238928d Mon Sep 17 00:00:00 2001
+From 16a333664f1d96d47be7b38f99ce185fdff74835 Mon Sep 17 00:00:00 2001
 From: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 13:30:00 -0500
-Subject: [PATCH 05/11] arm64: dts: apple: t6050-j714s: Describe the HDMI port
+Subject: [PATCH 04/17] arm64: dts: apple: t6050-j714s: Describe the HDMI port
 
 The J714s HDMI port: dcpext3 -> the atc3 display crossbar -> ATC3 as a fixed
 four-lane DP PHY (the J714sAP ADT has no usb-drd3) -> the on-board DP-to-HDMI
@@ -34,6 +34,7 @@ Ported unchanged from FatBoy721/omarchy-m5 j714s-hdmi-upstream273 (898d8ad6cb) o
 series (integration/aurora a34d26c2 + betizzel/omarchy-m5 patches/j714s-27.2/linux). Not tried on 27.2.
 
 Signed-off-by: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
+[r28 port: only the #include context moved (upstream moved the AVD/AVE nodes out of t6050-j714s.dts)]
 ---
  .../boot/dts/apple/t6050-j714s-hdmi.dtsi      | 95 +++++++++++++++++++
  arch/arm64/boot/dts/apple/t6050-j714s.dts     |  3 +
@@ -142,12 +143,12 @@ index 000000000000..7677e05b0d6f
 +	/delete-property/ resets;
 +};
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714s.dts b/arch/arm64/boot/dts/apple/t6050-j714s.dts
-index 3ed3baaf05fd..25e35a61b4a4 100644
+index 8bea9cee41de..3bf9502fb07f 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714s.dts
-@@ -1120,3 +1120,6 @@ &ave0_dart1 {
- &ave0 {
- 	status = "okay";
+@@ -825,3 +825,6 @@ &aop_audio {
+ 	       <&admac_ec_proxy 1>;
+ 	dma-names = "cout", "cin", "spkr", "sense", "hpai";
  };
 +
 +/* HDMI, through ATC3 and the on-board DP-to-HDMI converter */

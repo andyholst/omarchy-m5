@@ -1,7 +1,7 @@
-From 15c7ec9b7cfec80450dfb1b6452e2b5ff5ae03de Mon Sep 17 00:00:00 2001
+From c359dbf99eb8f254473b115d3e8e5525268e9397 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 00:57:01 +0100
-Subject: [PATCH 14/19] arm64: dts: apple: t6050-j714c: SEP and Touch ID
+Subject: [PATCH 12/17] arm64: dts: apple: t6050-j714c: SEP and Touch ID
 
 As on the J714s: the sep alias through which the loader reserves the SEP
 firmware, the SEP mailbox and power domain with its two firmware-owned
@@ -16,10 +16,10 @@ Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.c
  1 file changed, 61 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714c.dts b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-index 2909e86fc..689008940 100644
+index 8016bca4daaa..80082af6bf24 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714c.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-@@ -28,6 +28,8 @@ aliases {
+@@ -32,6 +32,8 @@ aliases {
  		/* kboot fills the N1's factory addresses from /chosen through these */
  		wifi0 = &n1_alpha;
  		bluetooth0 = &n1_beta;
@@ -28,10 +28,10 @@ index 2909e86fc..689008940 100644
  	};
  
  	chosen {
-@@ -530,3 +532,62 @@ &avd_dart {
- &avd {
- 	status = "okay";
- };
+@@ -517,3 +519,62 @@ &acio2_nhi {
+ 
+ /* The camera. The loader sets the platform ID from the ADT isp0 sensor-type (0x73). */
+ #include "t6050-isp.dtsi"
 +
 +/*
 + * The SEP (ADT sep, dart-sep): its mailbox, and its power domain with the two
@@ -92,5 +92,5 @@ index 2909e86fc..689008940 100644
 +	};
 +};
 -- 
-2.56.0
+2.56.1
 

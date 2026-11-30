@@ -71,6 +71,9 @@
 # Patch 0012 (v272-23, v2 in v272-24): the sleep driver admits the 15-core M5 Pro J714s (profile measured on
 #   18 cores; inventory from the DT CPU nodes; s2idle stays the default there).
 # Patch 0013 (v272-25): the J714s opts into the software camera indicator (#2561), DCP slot 3 (#33).
+# v272-28: re-pinned on aurora-silicon/linux main ea7aa3645c1c (1232 commits after 7f00dc6). The series
+#   is now 17 patches (patches/j714s-27.2/linux/REBASE-v272-28.md has each decision): old 0002, 0018 and
+#   0020-0023 are upstream (#3283, #2278, #3084), old 0010 is replaced by #3085; old numbers below.
 # Patches 0014-0019 (v272-26): the J714c board DT (XY55bqg6iAw8ttP, #37); keyed on apple,j714c.
 # Patch 0024 (v272-26): the J714s frees AOP pin 79 again (left-front LSTX), found on the J714c (#39).
 # Patch 0012 (v272-27): deep sleep off on the binned 15-core J714s (apple_sleep.deep=1 offers it),
@@ -83,9 +86,9 @@
 
 _auroraver=7.3.0
 _aurorarel=17.v272
-pkgrel=27
+pkgrel=28
 
-_commit=7f00dc6bc52c3ba7cf0168740183876f71770531
+_commit=ea7aa3645c1cb853c0320b0f9f1a8515f63d5479
 
 # Any m1n1 1.6.1 loads these device trees. The Neo's own Stage 2 comes from the
 # image, so the floor stays where M1 and M2 users' m1n1-aurora already meets it.
@@ -111,11 +114,11 @@ source=(validate-config.py configure.sh "linux-${_commit}.tar.gz::https://github
         speakersafetyd-hold.conf)
 sha256sums=('aca7420a18139474da62a81c77fc6e5c3f25001f872b6e11e18605cd892aa4c3'
             'b95c0f0ddf106f3861e0e62a746af6a881fb8e0f356a892961f9e86062877400'
-            'cfb22a6851875051e5274be523e340be04ec19e96f1b009c203d0c3ba5545b79'
+            '74bb0a7410e98a6a88a723e25942e0c8b26c83b9ebfcbd1219e1b971a771e236'
             'd71a5756f6803008c92fd5b14bb377baa538cd56a5674970bfaea3584a60d291'
             '84a03d5fea19cae243c89f50c1736c639622d25d4d1de8d7d53ebd8f603c0f62'
             'ebe90bc95e6d0873e3da99daa9de778c9e041688a3585ee4163a751c6687df94'
-            '29d4ae43eba4b985df2f44337996cdb87899627def45a65d77c3b12a61f65b29'
+            '10187c1d12b0e69596e63b33dea5e32a28c7b6fd371628b82c1bb4101bc3f6e2'
             '7175fecb20dc8e8801ce7b5a7aeb02fb4c4cb259104465b2361b92ab1c3f5468'
             'd3e222ba146df83ab33a4cfa344534c13d125525c2a6d63747452bbce3302669')
 

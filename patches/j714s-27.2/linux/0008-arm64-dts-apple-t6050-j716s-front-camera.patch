@@ -1,7 +1,7 @@
-From 20775c50a773f57257594769cac83c3f1c962677 Mon Sep 17 00:00:00 2001
+From f7297951a59f7814750ba09448a38c04b6f7bc91 Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 21:46:25 -0500
-Subject: [PATCH 09/11] arm64: dts: apple: t6050-j716s: front camera
+Subject: [PATCH 08/17] arm64: dts: apple: t6050-j716s: front camera
 
 The J716s's camera: the shared T6050 ISP description (as upstream's
 #2275 adds for the J716s), the camera light (ADT eic offset 141, the
@@ -15,27 +15,20 @@ Seen on one J716s (27.2 stub, with the loader's J716s row): the camera
 streams in the browser and the green light turns on with it.
 
 Signed-off-by: Julian Arango <95070226+ja-818@users.noreply.github.com>
+[r28 port: the ISP include is upstream (63f9b860c981, J716s includes t6050-isp.dtsi, same isp0 as the old t6050-j716c-isp.dtsi); only the &isp0 override is kept. The cil reg, apple,cil-config, apple,cil-active-high and apple,imx958-setfile have no reader in the kernel tree (unchanged from v272-27); the 1280x720 preset is the functional part.]
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- arch/arm64/boot/dts/apple/t6050-j716s.dts | 51 +++++++++++++++++++++++
- 1 file changed, 51 insertions(+)
+ arch/arm64/boot/dts/apple/t6050-j716s.dts | 43 +++++++++++++++++++++++
+ 1 file changed, 43 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j716s.dts b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-index 7eb3a3415d8d..d6cf011a7786 100644
+index bbaecf6ef51a..5b175af628a3 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j716s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-@@ -587,3 +587,54 @@ tp-accel {
+@@ -591,3 +591,46 @@ tp-accel {
  
- #define T6050_J716S
- #include "t6050-peripherals.dtsi"
-+
-+/*
-+ * The front camera: the T6050 ISP as on the J716c and J714s. The J716sAP 27.2
-+ * (26B123) ADT's isp0 and its DARTs are the J714s's but for the sensor type
-+ * (0x76), and the boot loader's hand-off checks that and the firmware segments
-+ * before it enables anything.
-+ */
-+#include "t6050-j716c-isp.dtsi"
+ /* The camera. The loader sets the platform ID from the ADT isp0 sensor-type (0x76). */
+ #include "t6050-isp.dtsi"
 +
 +&isp0 {
 +	/*

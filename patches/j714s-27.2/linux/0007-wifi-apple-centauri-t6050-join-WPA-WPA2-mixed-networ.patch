@@ -1,7 +1,7 @@
-From f7df08eb76c88097041de02ce723913c32b703de Mon Sep 17 00:00:00 2001
+From 069b36eec078039d93d4c51d22b7a63b4fd7c5a8 Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 16:54:15 -0500
-Subject: [PATCH 08/11] wifi: apple: centauri: t6050: join WPA/WPA2 mixed
+Subject: [PATCH 07/17] wifi: apple: centauri: t6050: join WPA/WPA2 mixed
  networks (TKIP group)
 
 Routers in WPA/WPA2 mixed mode, a common ISP default, advertise a TKIP

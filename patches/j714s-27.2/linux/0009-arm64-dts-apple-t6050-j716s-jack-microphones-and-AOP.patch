@@ -1,7 +1,7 @@
-From ad562d5528760b17b22d81a8189638dc2e83c1cb Mon Sep 17 00:00:00 2001
+From 820bd015e7e8f80ef0ae3028f725f62f983a104b Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 21:46:25 -0500
-Subject: [PATCH 11/11] arm64: dts: apple: t6050-j716s: jack, microphones and
+Subject: [PATCH 09/17] arm64: dts: apple: t6050-j716s: jack, microphones and
  AOP sensors; speakers held off
 
 The J716s's AOP, its audio service, microphone array, light sensor and
@@ -23,7 +23,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 97 insertions(+), 5 deletions(-)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j716s.dts b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-index d6cf011a7786..216f7f37762d 100644
+index 5b175af628a3..4025f3ab81e3 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j716s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j716s.dts
 @@ -447,23 +447,53 @@ &usb_drd2_dart_1 {
@@ -85,7 +85,7 @@ index d6cf011a7786..216f7f37762d 100644
  /*
   * SMC sensors: the shared fan, power, voltage and current keys, plus every
   * readable float T* key through apple,discover-temperatures in
-@@ -638,3 +668,65 @@ preset1 {
+@@ -634,3 +664,65 @@ preset1 {
  		};
  	};
  };

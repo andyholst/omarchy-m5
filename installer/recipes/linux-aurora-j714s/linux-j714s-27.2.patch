@@ -1,7 +1,7 @@
-From c5c24c71649c1024b188f2d77ad8cc294ccb647f Mon Sep 17 00:00:00 2001
+From c5df395666842133b92e5761de1b78bb4bc356ea Mon Sep 17 00:00:00 2001
 From: Rolando Trevino <rolotrealanis@gmail.com>
 Date: Sat, 7 Nov 2026 15:41:37 -0500
-Subject: [PATCH 01/11] drm/apple: Name the firmware 27 adaptive sync parameter
+Subject: [PATCH 01/17] drm/apple: Name the firmware 27 adaptive sync parameter
 
 The firmware 27 template instance sends adaptive sync as a bare 15,
 where every other instance sends IOMFBPARAM_ADAPTIVE_SYNC (14). The DCP
@@ -26,7 +26,7 @@ Signed-off-by: Rolando Trevino <rolotrealanis@gmail.com>
  2 files changed, 9 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/gpu/drm/apple/iomfb.h b/drivers/gpu/drm/apple/iomfb.h
-index 0b2c04b7c612..1a85f2f2d1c9 100644
+index a06e877e4d6d..abc577613a71 100644
 --- a/drivers/gpu/drm/apple/iomfb.h
 +++ b/drivers/gpu/drm/apple/iomfb.h
 @@ -57,6 +57,13 @@ enum dcpep_type {
@@ -44,10 +44,10 @@ index 0b2c04b7c612..1a85f2f2d1c9 100644
  
  #define IOMFB_MESSAGE_TYPE	GENMASK_ULL( 3,  0)
 diff --git a/drivers/gpu/drm/apple/iomfb_template.c b/drivers/gpu/drm/apple/iomfb_template.c
-index f2e561361205..0a488cb9566d 100644
+index c5ca1cb1f140..3b2d449b5c28 100644
 --- a/drivers/gpu/drm/apple/iomfb_template.c
 +++ b/drivers/gpu/drm/apple/iomfb_template.c
-@@ -2572,7 +2572,7 @@ static void dcp_on_set_parameter(struct apple_dcp *dcp, void *out, void *cookie)
+@@ -2573,7 +2573,7 @@ static void dcp_on_set_parameter(struct apple_dcp *dcp, void *out, void *cookie)
  	struct dcp_set_parameter_dcp param = {
  		.param =
  #if (DCP_FW_H17(DCP_FW_VER) && DCP_FW_VER >= DCP_FW_VERSION(27, 0, 0))
@@ -56,7 +56,7 @@ index f2e561361205..0a488cb9566d 100644
  #else
  		IOMFBPARAM_ADAPTIVE_SYNC,
  #endif
-@@ -4263,7 +4263,7 @@ static void dcp_set_adaptive_sync(struct apple_dcp *dcp, u32 min_vrr,
+@@ -4306,7 +4306,7 @@ static void dcp_set_adaptive_sync(struct apple_dcp *dcp, u32 min_vrr,
  	struct dcp_set_parameter_dcp param = {
  		.param =
  #if (DCP_FW_H17(DCP_FW_VER) && DCP_FW_VER >= DCP_FW_VERSION(27, 0, 0))
@@ -68,59 +68,10 @@ index f2e561361205..0a488cb9566d 100644
 -- 
 2.56.1
 
-From ffa30f8efba98953b0ab0779c556a3be61675c94 Mon Sep 17 00:00:00 2001
-From: Rolando Trevino <rolotrealanis@gmail.com>
-Date: Sat, 7 Nov 2026 18:21:40 -0500
-Subject: [PATCH 02/11] drm/apple: Refuse panel brightness once the display
- processor crashed
-
-A panel that presents its level in the swap gets a new level only with
-a present. Once the IOMFB queue has timed out and marked the processor
-crashed, every present is discarded, but brightness writes were still
-accepted and actual_brightness kept reporting the last requested level,
-so userspace saw a level change that never reached the panel.
-
-Fail both with -EIO while the processor is crashed.
-
-Assisted-by: LLM Claude
-Signed-off-by: Rolando Trevino <rolotrealanis@gmail.com>
-(cherry picked from commit 39ca9e2968ea9bdd8edd0397e1f61a32b3b45044)
-(cherry picked from commit e25c83799018ef5c61525efe230a827f442930c1)
----
- drivers/gpu/drm/apple/dcp_backlight.c | 6 ++++++
- 1 file changed, 6 insertions(+)
-
-diff --git a/drivers/gpu/drm/apple/dcp_backlight.c b/drivers/gpu/drm/apple/dcp_backlight.c
-index 1019180517be..5746c318e54c 100644
---- a/drivers/gpu/drm/apple/dcp_backlight.c
-+++ b/drivers/gpu/drm/apple/dcp_backlight.c
-@@ -252,6 +252,9 @@ static int dcp_get_brightness(struct backlight_device *bd)
- 
- 	if (READ_ONCE(dcp->quiescing))
- 		return -ENODEV;
-+	/* Nothing is presented any more: there is no level to report. */
-+	if (READ_ONCE(dcp->crashed))
-+		return -EIO;
- 
- 	if (dcp_backlight_active(dcp) || dcp_backlight_desktop(dcp)) {
- 		/*
-@@ -885,6 +888,9 @@ static int dcp_set_brightness(struct backlight_device *bd)
- 
- 	if (READ_ONCE(dcp->quiescing))
- 		return -ENODEV;
-+	/* A crashed processor discards every present, the level with it. */
-+	if (READ_ONCE(dcp->crashed))
-+		return -EIO;
- 
- 	if (dcp_backlight_active(dcp) || dcp_backlight_desktop(dcp)) {
- 		struct dcp_backlight_state *state = &dcp->backlight.state;
--- 
-2.56.1
-
-From 06db7fd1a26957fc51d71f146b5a8b3a75de9aea Mon Sep 17 00:00:00 2001
+From 8b9889b52d38b0169c894dbc91b4d88fa9b6dde2 Mon Sep 17 00:00:00 2001
 From: Rolando Trevino <rolotrealanis@gmail.com>
 Date: Thu, 12 Nov 2026 08:13:48 -0500
-Subject: [PATCH 03/11] drm/apple: firmware 27.3: the full IOMFB method table
+Subject: [PATCH 02/17] drm/apple: firmware 27.3: the full IOMFB method table
  and the 27.3 swap record (J716s daily)
 
 Private to the J716s daily: the IDs beyond the 20 traced ones and the 27.3 swap layout were
@@ -139,10 +90,10 @@ Claude-Session: https://claude.ai/code/session_01BV6NpkesyT31Ta49VjQELY
  5 files changed, 154 insertions(+), 42 deletions(-)
 
 diff --git a/drivers/gpu/drm/apple/dcp-internal.h b/drivers/gpu/drm/apple/dcp-internal.h
-index d75849d99f2e..fc208a587a39 100644
+index 6b98091e78d2..f8541fd7996b 100644
 --- a/drivers/gpu/drm/apple/dcp-internal.h
 +++ b/drivers/gpu/drm/apple/dcp-internal.h
-@@ -773,6 +773,8 @@ struct apple_dcp {
+@@ -826,6 +826,8 @@ struct apple_dcp {
  	bool v27_a407;
  	struct dcp_swap_submit_req_v27_a407 present_v27_a407;
  	struct dcp_swap_submit_req_v27_a407 peer_present_v27_a407;
@@ -185,7 +136,7 @@ index eb5e11c6868e..1433b0176170 100644
  	if (READ_ONCE(peer->crashed))
  		dcp_peer_swap_error(owner, "peer publication", -EIO);
 diff --git a/drivers/gpu/drm/apple/iomfb_template.c b/drivers/gpu/drm/apple/iomfb_template.c
-index 0a488cb9566d..909510ffe500 100644
+index 3b2d449b5c28..7ad7f997b115 100644
 --- a/drivers/gpu/drm/apple/iomfb_template.c
 +++ b/drivers/gpu/drm/apple/iomfb_template.c
 @@ -424,6 +424,11 @@ static void dcp_swap_submit(struct apple_dcp *dcp, bool oob,
@@ -430,10 +381,10 @@ index d6978e36a49d..1e89e744aa2e 100644
 -- 
 2.56.1
 
-From fa27aaae0ebf3b327e4f7fd2614198c4209226ec Mon Sep 17 00:00:00 2001
+From 709f3c7cf113aac85928ff9c41b6582558cfcf38 Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
 Date: Tue, 24 Nov 2026 14:34:19 -0500
-Subject: [PATCH 04/11] media: apple: ave: T6050: admit the macOS 27.2 (26B123)
+Subject: [PATCH 03/17] media: apple: ave: T6050: admit the macOS 27.2 (26B123)
  encoder firmware, probe only
 
 The AVE half of omarchy-m5 v272 0015, ported onto aurora-silicon/linux
@@ -445,22 +396,45 @@ apple_ave.ave_t6050_27_2_layout=1, which tries 26A428s layout as the
 27.3 beta and the T8142 27.2 build use.
 
 Signed-off-by: TripleU <182648541+TripleU613@users.noreply.github.com>
+[r28 port: rebased beside upstream df3607c3ac9d (T6050 26B8125, CRC 1e27a926, a different build); ave-abi-test build_count 3 -> 4 for the added entry]
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- drivers/media/platform/apple/ave/ave-drv.c    |  6 ++++++
- drivers/media/platform/apple/ave/ave-fw.c     |  1 +
- drivers/media/platform/apple/ave/ave-layout.c | 12 ++++++++++++
- drivers/media/platform/apple/ave/ave.h        |  6 ++++++
- 4 files changed, 25 insertions(+)
+ drivers/media/platform/apple/ave/ave-abi-test.c |  4 +++-
+ drivers/media/platform/apple/ave/ave-drv.c      |  6 ++++++
+ drivers/media/platform/apple/ave/ave-fw.c       |  1 +
+ drivers/media/platform/apple/ave/ave-layout.c   | 12 ++++++++++++
+ drivers/media/platform/apple/ave/ave.h          |  6 ++++++
+ 5 files changed, 28 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/media/platform/apple/ave/ave-abi-test.c b/drivers/media/platform/apple/ave/ave-abi-test.c
+index 296f6cba2572..e00dcf7957d2 100644
+--- a/drivers/media/platform/apple/ave/ave-abi-test.c
++++ b/drivers/media/platform/apple/ave/ave-abi-test.c
+@@ -1923,13 +1923,15 @@ static void ave_t6041_text_boot_word(struct kunit *test)
+ 	 * The M5 Pro/Max 26A428 build: the same word, which differs per boot on
+ 	 * the J775D. The 26C5035 build has none set: its CRC matches as it is.
+ 	 */
+-	KUNIT_ASSERT_EQ(test, ave_t6050.build_count, 3U);
++	KUNIT_ASSERT_EQ(test, ave_t6050.build_count, 4U);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[0].text_boot_word, off);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[0].text_crc, AVE_FW_TEXT_CRC_T6050_26A428);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[1].text_boot_word, 0U);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[1].text_crc, AVE_FW_TEXT_CRC_T6050_26C5035);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[2].text_boot_word, 0U);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[2].text_crc, AVE_FW_TEXT_CRC_T6050_26B8125);
++	KUNIT_EXPECT_EQ(test, ave_t6050.builds[3].text_boot_word, 0U);
++	KUNIT_EXPECT_EQ(test, ave_t6050.builds[3].text_crc, AVE_FW_TEXT_CRC_T6050_26B123);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.text_link_cell, 0U);
+ 	for (u32 i = 0; i < size; i++)
+ 		text[i] = i * 7 + 3;
 diff --git a/drivers/media/platform/apple/ave/ave-drv.c b/drivers/media/platform/apple/ave/ave-drv.c
-index bd3568d34dea..fd8b1ed76428 100644
+index c0f6dd664f0d..055c06b9615d 100644
 --- a/drivers/media/platform/apple/ave/ave-drv.c
 +++ b/drivers/media/platform/apple/ave/ave-drv.c
-@@ -229,6 +229,12 @@ static const struct ave_fw_build ave_t6050_builds[] = {
- 	 * layout (ave_layout_for_crc()).
- 	 */
+@@ -301,6 +301,12 @@ static const struct ave_fw_build ave_t6050_builds[] = {
  	{ "26C5035", 0x158000, 0x134000, AVE_FW_TEXT_CRC_T6050_26C5035 },
+ 	/* macOS 27.2: 26A428's command layout, as the 27.2 build of the M5 (T8142). */
+ 	{ "26B8125", 0x158000, 0x134000, AVE_FW_TEXT_CRC_T6050_26B8125 },
 +	/*
 +	 * macOS 27.2 (26B123): 27.3's segment sizes (the IPSW's AppleAVE2FW_H17D), its own TEXT
 +	 * CRC. Its command layout is not qualified: probe only unless
@@ -471,11 +445,11 @@ index bd3568d34dea..fd8b1ed76428 100644
  
  const struct ave_variant ave_t6050 = {
 diff --git a/drivers/media/platform/apple/ave/ave-fw.c b/drivers/media/platform/apple/ave/ave-fw.c
-index 952267204071..c7ecb2645f0e 100644
+index 7d10df6e0f09..f7529f60e1ff 100644
 --- a/drivers/media/platform/apple/ave/ave-fw.c
 +++ b/drivers/media/platform/apple/ave/ave-fw.c
-@@ -47,6 +47,7 @@ static const u32 ave_known_text_crc[] = {
- 	AVE_FW_TEXT_CRC_T8112_26B123, /* encoder firmware macOS 27.2 26B123 / T8112 */
+@@ -50,6 +50,7 @@ static const u32 ave_known_text_crc[] = {
+ 	AVE_FW_TEXT_CRC_T8103_26B123, /* encoder firmware 9013.55.1, macOS 27.2 / T8103 */
  	AVE_FW_TEXT_CRC_T8132_26B123, /* encoder firmware macOS 27.2 26B123 / T8132 */
  	AVE_FW_TEXT_CRC_T8142_26B123, /* encoder firmware 9013.55.1, macOS 27.2 26B123 / T8142 */
 +	AVE_FW_TEXT_CRC_T6050_26B123, /* encoder firmware macOS 27.2 26B123 / T6050 */
@@ -483,7 +457,7 @@ index 952267204071..c7ecb2645f0e 100644
  	0x25bfd039, /* encoder firmware 6070.11.1 / T8112 */
  };
 diff --git a/drivers/media/platform/apple/ave/ave-layout.c b/drivers/media/platform/apple/ave/ave-layout.c
-index b05103511532..3f57419e6ad6 100644
+index 17bd3579dd17..cadffb1030e5 100644
 --- a/drivers/media/platform/apple/ave/ave-layout.c
 +++ b/drivers/media/platform/apple/ave/ave-layout.c
 @@ -981,6 +981,11 @@ const struct ave_fw_layout ave_layout_6070_11_1 = {
@@ -498,9 +472,9 @@ index b05103511532..3f57419e6ad6 100644
  const struct ave_fw_layout *ave_layout_for_crc(u32 crc)
  {
  	/*
-@@ -1006,6 +1011,13 @@ const struct ave_fw_layout *ave_layout_for_crc(u32 crc)
- 	 */
- 	if (crc == AVE_FW_TEXT_CRC_T6050_26C5035)
+@@ -1007,6 +1012,13 @@ const struct ave_fw_layout *ave_layout_for_crc(u32 crc)
+ 	if (crc == AVE_FW_TEXT_CRC_T6050_26C5035 ||
+ 	    crc == AVE_FW_TEXT_CRC_T6050_26B8125)
  		return &ave_layout_26a428;
 +	/*
 +	 * The T6050's macOS 27.2 build sits between 27.0 and 27.3, which both speak
@@ -510,15 +484,15 @@ index b05103511532..3f57419e6ad6 100644
 +	if (crc == AVE_FW_TEXT_CRC_T6050_26B123 && ave_t6050_27_2_layout)
 +		return &ave_layout_26a428;
  	if (crc == AVE_FW_TEXT_CRC_T8132_26B123 ||
+ 	    crc == AVE_FW_TEXT_CRC_T6041_26B123 ||
  	    crc == AVE_FW_TEXT_CRC_T8122_26B123 ||
- 	    crc == AVE_FW_TEXT_CRC_T8112_26B123)
 diff --git a/drivers/media/platform/apple/ave/ave.h b/drivers/media/platform/apple/ave/ave.h
-index 331c86638139..e3007e2c874f 100644
+index 98a378a360d7..dc84c07015f0 100644
 --- a/drivers/media/platform/apple/ave/ave.h
 +++ b/drivers/media/platform/apple/ave/ave.h
-@@ -176,6 +176,12 @@ enum ave_opcode {
+@@ -189,6 +189,12 @@ enum ave_opcode {
   */
- #define AVE_FW_TEXT_CRC_T6041_25G83 0x9a080cad
+ #define AVE_FW_TEXT_CRC_T6041_26B123 0x05baded1
  #define AVE_FW_TEXT_CRC_T6050_26A428 0x87279429
 +/*
 + * macOS 27.2 (26B123) / T6050: TEXT 0x158000, DATA 0x134000. From the IPSW's
@@ -528,14 +502,14 @@ index 331c86638139..e3007e2c874f 100644
 +#define AVE_FW_TEXT_CRC_T6050_26B123 0xd33ed3b4
  /* macOS 27.3 beta 1 (26C5035r) / T6050: TEXT 0x158000, DATA 0x134000. */
  #define AVE_FW_TEXT_CRC_T6050_26C5035 0xc25b4ddb
- /* The M5 (T8142) build of the same 26A428 firmware (encoder firmware 9013.45.1). */
+ /*
 -- 
 2.56.1
 
-From e7f492106339b295bd2fd28b95137dd79238928d Mon Sep 17 00:00:00 2001
+From 16a333664f1d96d47be7b38f99ce185fdff74835 Mon Sep 17 00:00:00 2001
 From: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 13:30:00 -0500
-Subject: [PATCH 05/11] arm64: dts: apple: t6050-j714s: Describe the HDMI port
+Subject: [PATCH 04/17] arm64: dts: apple: t6050-j714s: Describe the HDMI port
 
 The J714s HDMI port: dcpext3 -> the atc3 display crossbar -> ATC3 as a fixed
 four-lane DP PHY (the J714sAP ADT has no usb-drd3) -> the on-board DP-to-HDMI
@@ -568,6 +542,7 @@ Ported unchanged from FatBoy721/omarchy-m5 j714s-hdmi-upstream273 (898d8ad6cb) o
 series (integration/aurora a34d26c2 + betizzel/omarchy-m5 patches/j714s-27.2/linux). Not tried on 27.2.
 
 Signed-off-by: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
+[r28 port: only the #include context moved (upstream moved the AVD/AVE nodes out of t6050-j714s.dts)]
 ---
  .../boot/dts/apple/t6050-j714s-hdmi.dtsi      | 95 +++++++++++++++++++
  arch/arm64/boot/dts/apple/t6050-j714s.dts     |  3 +
@@ -676,12 +651,12 @@ index 000000000000..7677e05b0d6f
 +	/delete-property/ resets;
 +};
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714s.dts b/arch/arm64/boot/dts/apple/t6050-j714s.dts
-index 3ed3baaf05fd..25e35a61b4a4 100644
+index 8bea9cee41de..3bf9502fb07f 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714s.dts
-@@ -1120,3 +1120,6 @@ &ave0_dart1 {
- &ave0 {
- 	status = "okay";
+@@ -825,3 +825,6 @@ &aop_audio {
+ 	       <&admac_ec_proxy 1>;
+ 	dma-names = "cout", "cin", "spkr", "sense", "hpai";
  };
 +
 +/* HDMI, through ATC3 and the on-board DP-to-HDMI converter */
@@ -689,10 +664,10 @@ index 3ed3baaf05fd..25e35a61b4a4 100644
 -- 
 2.56.1
 
-From 8000e40b0169942e19ed7c1996fef0f0067326fa Mon Sep 17 00:00:00 2001
+From fdfcfb358df6a3f7bf2773f3dddbf8538eae3b12 Mon Sep 17 00:00:00 2001
 From: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 17:15:00 -0500
-Subject: [PATCH 06/11] drm/apple: T6050 HDMI: complete flips locally while the
+Subject: [PATCH 05/17] drm/apple: T6050 HDMI: complete flips locally while the
  output connects
 
 A monitor that wakes from standby when the HDMI link comes up drops HPD about
@@ -721,6 +696,7 @@ H17P queue path; gating presents on the controller power-on instead of a
 timer would be a cleaner follow-up.
 
 Signed-off-by: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
+[r28 port: upstream folded the boot-time HPD sample into dcp_fixed_hdmi_reconnect(); the "sink at boot" hold moved there, taken only on the bring-up call (poweroff_unplugged), not the deep-sleep one. Upstream #3252 (da9a2c94b1ef) now arms the swap watchdog for fixed HDMI, which this message reports as insufficient on the J714s; kept.]
 ---
  drivers/gpu/drm/apple/dcp-fabric.c     |  1 +
  drivers/gpu/drm/apple/dcp-internal.h   |  4 +++
@@ -730,10 +706,10 @@ Signed-off-by: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
  5 files changed, 56 insertions(+)
 
 diff --git a/drivers/gpu/drm/apple/dcp-fabric.c b/drivers/gpu/drm/apple/dcp-fabric.c
-index b07f3d0043ad..9f5e8fc2a2ad 100644
+index 6c031b8e5338..3f82e1800b4c 100644
 --- a/drivers/gpu/drm/apple/dcp-fabric.c
 +++ b/drivers/gpu/drm/apple/dcp-fabric.c
-@@ -5853,6 +5853,7 @@ irqreturn_t dcp_dp2hdmi_hpd(int irq, void *data)
+@@ -5875,6 +5875,7 @@ irqreturn_t dcp_dp2hdmi_hpd(int irq, void *data)
  	if (dcp->fw_compat == DCP_FIRMWARE_V_26_6_DESKTOP)
  		return dcp_desktop_dp2hdmi_hpd(dcp);
  
@@ -742,10 +718,10 @@ index b07f3d0043ad..9f5e8fc2a2ad 100644
  	dcp_hdmi_update_locked(dcp);
  	/* The GPIO edge detector is off throughout an oneshot handler. */
 diff --git a/drivers/gpu/drm/apple/dcp-internal.h b/drivers/gpu/drm/apple/dcp-internal.h
-index fc208a587a39..2ea8cb673621 100644
+index f8541fd7996b..b4e50e8975b8 100644
 --- a/drivers/gpu/drm/apple/dcp-internal.h
 +++ b/drivers/gpu/drm/apple/dcp-internal.h
-@@ -1280,6 +1280,9 @@ struct apple_dcp {
+@@ -1373,6 +1373,9 @@ struct apple_dcp {
  	struct delayed_work hdmi_recheck_wq;
  	/* T6030 HDMI converter service requests, see dcp-hdmi.c */
  	struct dcp_hdmi *hdmi;
@@ -755,7 +731,7 @@ index fc208a587a39..2ea8cb673621 100644
  
  	/*
  	 * Interrupts of a Thunderbolt DP tunnel's DP IN adapter, to pass to
-@@ -1385,6 +1388,7 @@ void iomfb_queue_crc_h17p(struct apple_dcp *dcp, u32 swap_id);
+@@ -1495,6 +1498,7 @@ void iomfb_queue_crc_h17p(struct apple_dcp *dcp, u32 swap_id);
  void dcp_drm_crtc_page_flip(struct apple_dcp *dcp, ktime_t now);
  void dcp_handle_hotplug_actions(struct apple_dcp *dcp, unsigned int action);
  bool dcp_external_hotplug(struct apple_dcp *dcp, bool connected);
@@ -764,19 +740,19 @@ index fc208a587a39..2ea8cb673621 100644
  void dcp_announce_work(struct work_struct *work);
  void dcp_external_crtc_released(struct apple_dcp *dcp);
 diff --git a/drivers/gpu/drm/apple/dcp.c b/drivers/gpu/drm/apple/dcp.c
-index 4a696e8dc1b7..638021c4bb6b 100644
+index e90ac4e251c8..659a197e1e83 100644
 --- a/drivers/gpu/drm/apple/dcp.c
 +++ b/drivers/gpu/drm/apple/dcp.c
-@@ -5190,6 +5190,8 @@ static int dcp_enable_dp2hdmi_hpd(struct apple_dcp *dcp)
- 		bool connected = gpiod_get_value_cansleep(dcp->hdmi_hpd);
- 		dev_info(dcp->dev, "%s: DP2HDMI HPD connected:%d\n", __func__, connected);
+@@ -5425,6 +5425,8 @@ static void dcp_fixed_hdmi_reconnect(struct apple_dcp *dcp, bool poweroff_unplug
+ 	connected = gpiod_get_value_cansleep(dcp->hdmi_hpd);
+ 	dev_info(dcp->dev, "%s: DP2HDMI HPD connected:%d\n", __func__, connected);
  
-+		if (connected)
-+			dcp_hdmi_hold_presents(dcp, "sink at boot");
- 		if (connected && !READ_ONCE(dcp->hdmi_yielded))
- 			dcp_dptx_connect(dcp, 0);
- 		else if (!connected)
-@@ -8397,6 +8399,9 @@ static int dcp_platform_probe_pipe(struct platform_device *pdev)
++	if (connected && poweroff_unplugged)
++		dcp_hdmi_hold_presents(dcp, "sink at boot");
+ 	if (connected && !READ_ONCE(dcp->hdmi_yielded)) {
+ 		ret = dcp_dptx_connect(dcp, 0);
+ 		if (ret)
+@@ -8966,6 +8968,9 @@ static int dcp_platform_probe_pipe(struct platform_device *pdev)
  		ret = dcp_hdmi_init(dcp);
  		if (ret)
  			return ret;
@@ -787,10 +763,10 @@ index 4a696e8dc1b7..638021c4bb6b 100644
  			int irq = gpiod_to_irq(dcp->hdmi_hpd);
  			if (irq < 0 && dcp->external_native) {
 diff --git a/drivers/gpu/drm/apple/iomfb.c b/drivers/gpu/drm/apple/iomfb.c
-index cbc093e132fc..9cb043c7c8a5 100644
+index eb1044da9220..1fd245479c6d 100644
 --- a/drivers/gpu/drm/apple/iomfb.c
 +++ b/drivers/gpu/drm/apple/iomfb.c
-@@ -4484,6 +4484,46 @@ static void iomfb_queue_atomic(struct apple_dcp *dcp, struct drm_crtc *crtc,
+@@ -4774,6 +4774,46 @@ static void iomfb_queue_atomic(struct apple_dcp *dcp, struct drm_crtc *crtc,
  	schedule_work(&dcp->vblank_wq);
  }
  
@@ -837,7 +813,7 @@ index cbc093e132fc..9cb043c7c8a5 100644
  void dcp_flush(struct drm_crtc *crtc, struct drm_atomic_commit *commit)
  {
  	struct platform_device *pdev = to_apple_crtc(crtc)->dcp;
-@@ -4513,6 +4553,11 @@ void dcp_flush(struct drm_crtc *crtc, struct drm_atomic_commit *commit)
+@@ -4808,6 +4848,11 @@ void dcp_flush(struct drm_crtc *crtc, struct drm_atomic_commit *commit)
  		return;
  	}
  
@@ -850,10 +826,10 @@ index cbc093e132fc..9cb043c7c8a5 100644
  		iomfb_v26_6_flush(dcp, crtc, commit);
  		return;
 diff --git a/drivers/gpu/drm/apple/iomfb_template.c b/drivers/gpu/drm/apple/iomfb_template.c
-index 909510ffe500..6b67d84c8584 100644
+index 7ad7f997b115..54848e67c3de 100644
 --- a/drivers/gpu/drm/apple/iomfb_template.c
 +++ b/drivers/gpu/drm/apple/iomfb_template.c
-@@ -2603,6 +2603,7 @@ void DCP_FW_NAME(iomfb_poweron)(struct apple_dcp *dcp)
+@@ -2604,6 +2604,7 @@ void DCP_FW_NAME(iomfb_poweron)(struct apple_dcp *dcp)
  #endif
  	dev_info(dcp->dev, "dcp_poweron() starting\n");
  	WRITE_ONCE(dcp->pipe_off, false);
@@ -864,10 +840,10 @@ index 909510ffe500..6b67d84c8584 100644
 -- 
 2.56.1
 
-From 7b9fc28fc60f2b827f5c2de7804e7a641d44fd62 Mon Sep 17 00:00:00 2001
+From 91084158d174ec3dbd636f4cf577d782d91b44e2 Mon Sep 17 00:00:00 2001
 From: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
 Date: Mon, 16 Nov 2026 21:13:51 -0500
-Subject: [PATCH 07/11] drm/apple: T6050 HDMI: set the fixed output up again
+Subject: [PATCH 06/17] drm/apple: T6050 HDMI: set the fixed output up again
  after a system sleep
 
 After an s2idle on the J714s with a display on the HDMI port the display
@@ -935,10 +911,10 @@ Signed-off-by: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
  2 files changed, 30 insertions(+), 8 deletions(-)
 
 diff --git a/drivers/gpu/drm/apple/dcp-fabric.c b/drivers/gpu/drm/apple/dcp-fabric.c
-index 9f5e8fc2a2ad..848af7da0a96 100644
+index 3f82e1800b4c..0b19f167e8ef 100644
 --- a/drivers/gpu/drm/apple/dcp-fabric.c
 +++ b/drivers/gpu/drm/apple/dcp-fabric.c
-@@ -1396,19 +1396,39 @@ void dcp_fabric_hdmi_resume(struct apple_dcp *dcp)
+@@ -1418,19 +1418,39 @@ void dcp_fabric_hdmi_resume(struct apple_dcp *dcp)
  }
  
  /*
@@ -984,10 +960,10 @@ index 9f5e8fc2a2ad..848af7da0a96 100644
  	dev_info(dcp->dev, "HDMI: setting up the output again (%s)\n", why);
  	if (dcp->hdmi_pwren)
 diff --git a/drivers/gpu/drm/apple/dcp.c b/drivers/gpu/drm/apple/dcp.c
-index 638021c4bb6b..65fadc8f7436 100644
+index 659a197e1e83..82390dc029c4 100644
 --- a/drivers/gpu/drm/apple/dcp.c
 +++ b/drivers/gpu/drm/apple/dcp.c
-@@ -10967,9 +10967,11 @@ static int dcp_platform_resume(struct device *dev)
+@@ -11698,9 +11698,11 @@ static int dcp_platform_resume(struct device *dev)
  	if (dcp_is_external_h17p(dcp))
  		dcp_typec_route_unpark(dcp);
  	dcp_enable_typec_work(dcp);
@@ -1005,10 +981,10 @@ index 638021c4bb6b..65fadc8f7436 100644
 -- 
 2.56.1
 
-From f7df08eb76c88097041de02ce723913c32b703de Mon Sep 17 00:00:00 2001
+From 069b36eec078039d93d4c51d22b7a63b4fd7c5a8 Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 16:54:15 -0500
-Subject: [PATCH 08/11] wifi: apple: centauri: t6050: join WPA/WPA2 mixed
+Subject: [PATCH 07/17] wifi: apple: centauri: t6050: join WPA/WPA2 mixed
  networks (TKIP group)
 
 Routers in WPA/WPA2 mixed mode, a common ISP default, advertise a TKIP
@@ -1093,10 +1069,10 @@ index 7e338ac938a8..854a1de83c32 100644
 -- 
 2.56.1
 
-From 20775c50a773f57257594769cac83c3f1c962677 Mon Sep 17 00:00:00 2001
+From f7297951a59f7814750ba09448a38c04b6f7bc91 Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 21:46:25 -0500
-Subject: [PATCH 09/11] arm64: dts: apple: t6050-j716s: front camera
+Subject: [PATCH 08/17] arm64: dts: apple: t6050-j716s: front camera
 
 The J716s's camera: the shared T6050 ISP description (as upstream's
 #2275 adds for the J716s), the camera light (ADT eic offset 141, the
@@ -1110,27 +1086,20 @@ Seen on one J716s (27.2 stub, with the loader's J716s row): the camera
 streams in the browser and the green light turns on with it.
 
 Signed-off-by: Julian Arango <95070226+ja-818@users.noreply.github.com>
+[r28 port: the ISP include is upstream (63f9b860c981, J716s includes t6050-isp.dtsi, same isp0 as the old t6050-j716c-isp.dtsi); only the &isp0 override is kept. The cil reg, apple,cil-config, apple,cil-active-high and apple,imx958-setfile have no reader in the kernel tree (unchanged from v272-27); the 1280x720 preset is the functional part.]
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- arch/arm64/boot/dts/apple/t6050-j716s.dts | 51 +++++++++++++++++++++++
- 1 file changed, 51 insertions(+)
+ arch/arm64/boot/dts/apple/t6050-j716s.dts | 43 +++++++++++++++++++++++
+ 1 file changed, 43 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j716s.dts b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-index 7eb3a3415d8d..d6cf011a7786 100644
+index bbaecf6ef51a..5b175af628a3 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j716s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-@@ -587,3 +587,54 @@ tp-accel {
+@@ -591,3 +591,46 @@ tp-accel {
  
- #define T6050_J716S
- #include "t6050-peripherals.dtsi"
-+
-+/*
-+ * The front camera: the T6050 ISP as on the J716c and J714s. The J716sAP 27.2
-+ * (26B123) ADT's isp0 and its DARTs are the J714s's but for the sensor type
-+ * (0x76), and the boot loader's hand-off checks that and the firmware segments
-+ * before it enables anything.
-+ */
-+#include "t6050-j716c-isp.dtsi"
+ /* The camera. The loader sets the platform ID from the ADT isp0 sensor-type (0x76). */
+ #include "t6050-isp.dtsi"
 +
 +&isp0 {
 +	/*
@@ -1177,52 +1146,10 @@ index 7eb3a3415d8d..d6cf011a7786 100644
 -- 
 2.56.1
 
-From a988784770b319633398b3e7e9ecca30677ff6a3 Mon Sep 17 00:00:00 2001
+From 820bd015e7e8f80ef0ae3028f725f62f983a104b Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 21:46:25 -0500
-Subject: [PATCH 10/11] ASoC: apple: macaudio: add the J716 (16-inch M5 Pro),
- jack only
-
-The J716s's AOP-fed card is the J714s's: the J716sAP 27.2 (26B123) ADT
-describes the same CS42L84 jack codec, AOP audio service and six
-SN012776 amps. No speaker protection has played on this board yet, so
-its entry has speakers disabled and no safe level, as the J873's, and
-macaudio_speakers_allowed() refuses a speaker link whatever the device
-tree says. The jack frame is the J714s's.
-
-Seen on one J716s (27.2 stub, omarchy-m5 v272-17 kernel with this entry
-as a module and a jack-only card in its tree): the card registers, the
-jack reports a plug and PipeWire shows Headphones and the headset
-microphone. Playback through the jack was not listened to (no working
-wired headphones at hand). The device tree card follows once the AOP
-(#2285) and jack codec (#2277) descriptions for the J716s land.
-
-Signed-off-by: Julian Arango <95070226+ja-818@users.noreply.github.com>
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
----
- sound/soc/apple/macaudio.c | 2 ++
- 1 file changed, 2 insertions(+)
-
-diff --git a/sound/soc/apple/macaudio.c b/sound/soc/apple/macaudio.c
-index 215621c4cf92..8e192b151012 100644
---- a/sound/soc/apple/macaudio.c
-+++ b/sound/soc/apple/macaudio.c
-@@ -4525,6 +4525,8 @@ static const struct of_device_id macaudio_snd_device_id[]  = {
- 	{ .compatible = "apple,k116-macaudio", .data = &macaudio_j714_cfg },
- 	/* k114    -       sn012776    -       2x 2W+1T (AOP-fed; jack only, speakers off) */
- 	{ .compatible = "apple,k114-macaudio", .data = &macaudio_k114_cfg },
-+	/* j716    -       sn012776    -       2x 2W+1T (AOP-fed; jack only, speakers off; the K114s jack frame) */
-+	{ .compatible = "apple,j716-macaudio", .data = &macaudio_k114_cfg },
- 	/* j713    -       sn012776    15      2x 1W+1T (AOP-fed, one serializer) */
- 	{ .compatible = "apple,j713-macaudio", .data = &macaudio_j713_cfg },
- 	/* The J713 jack runs on the AOP like the J616s one. */
--- 
-2.56.1
-
-From ad562d5528760b17b22d81a8189638dc2e83c1cb Mon Sep 17 00:00:00 2001
-From: Julian Arango <95070226+ja-818@users.noreply.github.com>
-Date: Sun, 22 Nov 2026 21:46:25 -0500
-Subject: [PATCH 11/11] arm64: dts: apple: t6050-j716s: jack, microphones and
+Subject: [PATCH 09/17] arm64: dts: apple: t6050-j716s: jack, microphones and
  AOP sensors; speakers held off
 
 The J716s's AOP, its audio service, microphone array, light sensor and
@@ -1244,7 +1171,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 97 insertions(+), 5 deletions(-)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j716s.dts b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-index d6cf011a7786..216f7f37762d 100644
+index 5b175af628a3..4025f3ab81e3 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j716s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j716s.dts
 @@ -447,23 +447,53 @@ &usb_drd2_dart_1 {
@@ -1306,7 +1233,7 @@ index d6cf011a7786..216f7f37762d 100644
  /*
   * SMC sensors: the shared fan, power, voltage and current keys, plus every
   * readable float T* key through apple,discover-temperatures in
-@@ -638,3 +668,65 @@ preset1 {
+@@ -634,3 +664,65 @@ preset1 {
  		};
  	};
  };
@@ -1375,33 +1302,40 @@ index d6cf011a7786..216f7f37762d 100644
 -- 
 2.56.1
 
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 4fff45edbf0106af308cdbb881e0df3c03cc6dbc Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
-Date: Fri, 27 Nov 2026 14:30:00 -0500
-Subject: [PATCH 12/12] soc: apple: sleep: admit a binned part with fewer cores
+Date: Fri, 27 Nov 2026 14:27:05 -0500
+Subject: [PATCH 10/17] soc: apple: sleep: admit a binned part with fewer cores
  than the profile's machine
 
-The J714s profile was measured on the 18-core M5 Pro. The 15-core M5 Pro
-J714s has the same boot MPIDR and three clusters of five cores, and the
-CPU inventory check refused it ("unsupported CPU inventory").
+The J714s profile in sleep-t6050.h was measured on the 18-core M5 Pro
+(cpu_count = 18). The 15-core M5 Pro J714s has the same boot MPIDR
+(0x40000) and three clusters of five cores, and the inventory check
+refused it with "unsupported CPU inventory", so the driver did not
+probe there.
 
 Take the inventory from the DT's CPU nodes, every one of which the boot
 loader started: refuse more than the profile's count, and refuse a
 possible or present mask that differs from the DT (nr_cpus or NR_CPUS
 clipping, or a secondary whose spin-table prepare failed, would leave
 started cores out of the sleep). The loop that follows still checks
-every core. On a part with fewer cores, deep sleep is off and s2idle
-stays the default: there a deep-sleep wake has been seen to leave the SD
-reader and the PMP down. apple_sleep.deep=1 offers it by name
-(aurora-silicon/linux #3419, as revised for erikwb's review).
+every core's cluster, core number, MPIDR and CPU-start bit.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+On a part with fewer cores, deep sleep is off and s2idle stays the
+default: on the 15-core J714s a deep-sleep wake has been seen to leave
+the SD reader inaccessible and the PMP down, capping the CPUs until a
+reboot. apple_sleep.deep=1 offers it by name, as on an untested SoC.
+
+Signed-off-by: TripleU <182648541+TripleU613@users.noreply.github.com>
 ---
+ drivers/soc/apple/sleep.c | 48 ++++++++++++++++++++++++++++++++-------
+ 1 file changed, 40 insertions(+), 8 deletions(-)
+
 diff --git a/drivers/soc/apple/sleep.c b/drivers/soc/apple/sleep.c
-index 7a3bab5dc5bf..43da056bc894 100644
+index 611fe3de6e1e..4e6f3a86d8cb 100644
 --- a/drivers/soc/apple/sleep.c
 +++ b/drivers/soc/apple/sleep.c
-@@ -850,6 +850,8 @@ struct apple_sleep_soc {
+@@ -856,6 +856,8 @@ struct apple_sleep_soc {
  struct apple_sleep {
  	struct device *dev;
  	const struct apple_sleep_soc *soc;
@@ -1410,7 +1344,7 @@ index 7a3bab5dc5bf..43da056bc894 100644
  	struct apple_sleep_region_state *region;
  	void __iomem *ps;
  	void __iomem *pwrgate;
-@@ -1177,12 +1179,13 @@ static bool apple_sleep_coproc_ready_node(const struct device_node *np)
+@@ -1181,12 +1183,13 @@ static bool apple_sleep_coproc_ready_node(const struct device_node *np)
  }
  
  /*
@@ -1427,9 +1361,9 @@ index 7a3bab5dc5bf..43da056bc894 100644
  static bool sleep_untested_commit;
  module_param_named(untested_commit, sleep_untested_commit, bool, 0644);
  MODULE_PARM_DESC(untested_commit,
-@@ -2218,10 +2221,26 @@ static int apple_sleep_validate_cpu_topology(struct apple_sleep *s)
- 		    soc->cpu_cores_per_cluster > 32)
+@@ -2235,10 +2238,26 @@ static int apple_sleep_validate_cpu_topology(struct apple_sleep *s)
  		return dev_err_probe(s->dev, -EINVAL, "invalid CPU-start geometry\n");
+ 	}
  
 -	/* The node's compatible chose the profile: its machine is where it was measured */
 -	if (soc->machine && (cpu_logical_map(0) != soc->boot_mpidr ||
@@ -1458,7 +1392,7 @@ index 7a3bab5dc5bf..43da056bc894 100644
  
  	index = of_property_match_string(np, "reg-names", "cpu-start");
  	if (index < 0)
-@@ -7386,7 +7405,8 @@ static int apple_sleep_valid(suspend_state_t state)
+@@ -7417,7 +7436,8 @@ static int apple_sleep_valid(suspend_state_t state)
  {
  	if (state != PM_SUSPEND_MEM)
  		return 0;
@@ -1468,7 +1402,7 @@ index 7a3bab5dc5bf..43da056bc894 100644
  }
  
  static const struct platform_suspend_ops apple_sleep_ops = {
-@@ -8407,6 +8427,18 @@ static int apple_sleep_probe(struct platform_device *pdev)
+@@ -8439,6 +8459,18 @@ static int apple_sleep_probe(struct platform_device *pdev)
  	apple_sleep = s;
  	/* Deep becomes the default sleep state, unless mem_sleep_default= chose another. */
  	suspend_set_ops(s->soc->early_context ? &apple_sleep_early_ops : &apple_sleep_ops);
@@ -1488,32 +1422,39 @@ index 7a3bab5dc5bf..43da056bc894 100644
  	if (s->soc->untested) {
  		if (mem_sleep_current == PM_SUSPEND_MEM)
 -- 
-2.47.0
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+2.56.1
+
+From 3ca6b3cd4d2e097c0fd6a86d47549f1bba28d7e7 Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
-Date: Fri, 27 Nov 2026 15:05:00 -0500
-Subject: [PATCH 13/13] arm64: dts: apple: t6050-j714s: Show the software camera
- indicator (slot 3)
+Date: Sun, 29 Nov 2026 17:07:56 -0500
+Subject: [PATCH 11/17] arm64: dts: apple: t6050-j714s: show the software
+ camera indicator
 
-The J714s camera light stays off: upstream replaced the light with a
-software indicator the DCP draws while the camera streams (#2561), which a
-board opts into. DRM owns swap slots 0 and 1 on the J714s DCP (no
-apple,iomfb-surfaces), so the indicator takes slot 3, as on J615.
+The J714s has no camera light the kernel drives, so nothing shows while
+the camera streams. Opt the board into the DCP's software indicator,
+as J615 does: DRM owns swap slots 0 and 1 on the J714s DCP (no
+apple,iomfb-surfaces), so the indicator takes slot 3; in slot 2 it would
+only show where the desktop is transparent.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: TripleU <182648541+TripleU613@users.noreply.github.com>
 ---
+ arch/arm64/boot/dts/apple/t6050-j714s.dts | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/apple/t6050-j714s.dts b/arch/arm64/boot/dts/apple/t6050-j714s.dts
+index 3bf9502fb07f..6bce00b21b84 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714s.dts
-@@ -1123,3 +1123,17 @@
+@@ -828,3 +828,17 @@ &aop_audio {
  
  /* HDMI, through ATC3 and the on-board DP-to-HDMI converter */
  #include "t6050-j714s-hdmi.dtsi"
 +
 +/*
-+ * The camera has no light the kernel drives here; the DCP draws upstream's software indicator
-+ * (#2561) while the camera streams. DRM owns swap slots 0 and 1 on this DCP (no
-+ * apple,iomfb-surfaces), so the indicator takes slot 3, as on J615: in slot 2 it would only
-+ * show where the desktop is transparent.
++ * The camera has no light the kernel drives here; the DCP draws the software indicator while
++ * the camera streams. DRM owns swap slots 0 and 1 on this DCP (no apple,iomfb-surfaces), so
++ * the indicator takes slot 3, as on J615: in slot 2 it would only show where the desktop is
++ * transparent.
 + */
 +&dcp {
 +	apple,camera-indicator-surface = <3>;
@@ -1523,12 +1464,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 +	apple,camera-indicator = <&dcp>;
 +};
 -- 
-2.47.0
+2.56.1
 
-From 15c7ec9b7cfec80450dfb1b6452e2b5ff5ae03de Mon Sep 17 00:00:00 2001
+From c359dbf99eb8f254473b115d3e8e5525268e9397 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 00:57:01 +0100
-Subject: [PATCH 14/19] arm64: dts: apple: t6050-j714c: SEP and Touch ID
+Subject: [PATCH 12/17] arm64: dts: apple: t6050-j714c: SEP and Touch ID
 
 As on the J714s: the sep alias through which the loader reserves the SEP
 firmware, the SEP mailbox and power domain with its two firmware-owned
@@ -1543,10 +1484,10 @@ Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.c
  1 file changed, 61 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714c.dts b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-index 2909e86fc..689008940 100644
+index 8016bca4daaa..80082af6bf24 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714c.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-@@ -28,6 +28,8 @@ aliases {
+@@ -32,6 +32,8 @@ aliases {
  		/* kboot fills the N1's factory addresses from /chosen through these */
  		wifi0 = &n1_alpha;
  		bluetooth0 = &n1_beta;
@@ -1555,10 +1496,10 @@ index 2909e86fc..689008940 100644
  	};
  
  	chosen {
-@@ -530,3 +532,62 @@ &avd_dart {
- &avd {
- 	status = "okay";
- };
+@@ -517,3 +519,62 @@ &acio2_nhi {
+ 
+ /* The camera. The loader sets the platform ID from the ADT isp0 sensor-type (0x73). */
+ #include "t6050-isp.dtsi"
 +
 +/*
 + * The SEP (ADT sep, dart-sep): its mailbox, and its power domain with the two
@@ -1619,12 +1560,12 @@ index 2909e86fc..689008940 100644
 +	};
 +};
 -- 
-2.56.0
+2.56.1
 
-From 2df03042ce69d98b05d72385d1259583d013e331 Mon Sep 17 00:00:00 2001
+From e42741944fab729b602634f95354dc4ca7cb0dc5 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 00:57:01 +0100
-Subject: [PATCH 15/19] arm64: dts: apple: t6050-j714c: High Power mode
+Subject: [PATCH 13/17] arm64: dts: apple: t6050-j714c: High Power mode
 
 The 14-inch M5 Max has High Power mode, as the 14-inch M5 Pro: the same
 120-byte zETM key, and macOS 27.2 runs its fans the same way in High
@@ -1636,10 +1577,10 @@ Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.c
  1 file changed, 5 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714c.dts b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-index 689008940..8b48a9ae2 100644
+index 80082af6bf24..25fac11f9eb8 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714c.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-@@ -591,3 +591,8 @@ mesa: fingerprint@0 {
+@@ -578,3 +578,8 @@ mesa: fingerprint@0 {
  		firmware-name = "apple/mesacal-j714c.bin", "apple/msrk-j714c.bin";
  	};
  };
@@ -1649,12 +1590,12 @@ index 689008940..8b48a9ae2 100644
 +	apple,high-power-mode;
 +};
 -- 
-2.56.0
+2.56.1
 
-From f3f75caaf2e2a9db8ccee5e62effba2f554deec3 Mon Sep 17 00:00:00 2001
+From a2ba3e6a44e5bf7f0f07120f105d6044aa833488 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 00:57:01 +0100
-Subject: [PATCH 16/19] arm64: dts: apple: t6050-j714c: GPU and internal panel
+Subject: [PATCH 14/17] arm64: dts: apple: t6050-j714c: GPU and internal panel
  hand-off
 
 The J714c had only the generic peripherals GPU node ("apple,agx-t6050",
@@ -1675,10 +1616,10 @@ Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.c
  1 file changed, 8 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714c.dts b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-index 8b48a9ae2..ffaeb6a63 100644
+index 25fac11f9eb8..f3702f599073 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714c.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-@@ -596,3 +596,11 @@ mesa: fingerprint@0 {
+@@ -583,3 +583,11 @@ mesa: fingerprint@0 {
  &clpc {
  	apple,high-power-mode;
  };
@@ -1691,12 +1632,12 @@ index 8b48a9ae2..ffaeb6a63 100644
 + */
 +#include "t6050-j714s-gpu-panel.dtsi"
 -- 
-2.56.0
+2.56.1
 
-From 1afc4cec05cc2845d311dc361f47ec686772d7cb Mon Sep 17 00:00:00 2001
+From 6e8a02949b81c2d602ed4bfcb75da7a6dce196a5 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 01:48:59 +0100
-Subject: [PATCH 17/19] arm64: dts: apple: t6050-j714c: jack, microphones and
+Subject: [PATCH 15/17] arm64: dts: apple: t6050-j714c: jack, microphones and
  AOP; speakers held off
 
 The J714c's AOP with its audio service, the microphone array, the CS42L84
@@ -1723,10 +1664,10 @@ Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.c
  1 file changed, 85 insertions(+), 5 deletions(-)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714c.dts b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-index ffaeb6a63..c3eddb118 100644
+index f3702f599073..fd4dfbab0090 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714c.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-@@ -147,8 +147,9 @@ &usb_drd3_dart_1 {
+@@ -151,8 +151,9 @@ &usb_drd3_dart_1 {
   * 0 left woofer 1, 1 right woofer 1, 2 left woofer 2, 3 right woofer 2, 4 left tweeter,
   * 5 right tweeter.
   *
@@ -1738,7 +1679,7 @@ index ffaeb6a63..c3eddb118 100644
   */
  / {
  	speaker_sdz: regulator-sn012776-sdz {
-@@ -199,17 +200,32 @@ speaker_left_tweet: codec@3a {
+@@ -203,17 +204,32 @@ speaker_left_tweet: codec@3a {
  	};
  };
  
@@ -1774,7 +1715,7 @@ index ffaeb6a63..c3eddb118 100644
  };
  
  /*
-@@ -604,3 +620,67 @@ &clpc {
+@@ -591,3 +607,67 @@ &clpc {
   * The node has no operating points of its own. The 14.2-inch panel is the J714s's.
   */
  #include "t6050-j714s-gpu-panel.dtsi"
@@ -1843,45 +1784,12 @@ index ffaeb6a63..c3eddb118 100644
 +	dma-names = "cout", "cin", "hpai";
 +};
 -- 
-2.56.0
+2.56.1
 
-From ae7e213ad36737b604c0aad68c8d26e4e95a5943 Mon Sep 17 00:00:00 2001
-From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
-Date: Thu, 26 Nov 2026 01:49:12 +0100
-Subject: [PATCH 18/19] arm64: dts: apple: t6050-j714c: keep FAB1_SOC on
-
-The J714c enables ps_fab1_soc for the video decoder but lets genpd gate
-it, and every attempt fails ("PS fab1_soc: Failed to reach power state
-0x0", repeating). macOS turns FAB1_SOC on once at boot and never gates
-it; the J714s marks it apple,always-on. Do the same: on one J714c the
-errors are gone.
-
-Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
----
- arch/arm64/boot/dts/apple/t6050-j714c.dts | 2 ++
- 1 file changed, 2 insertions(+)
-
-diff --git a/arch/arm64/boot/dts/apple/t6050-j714c.dts b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-index c3eddb118..ea5ec5cb5 100644
---- a/arch/arm64/boot/dts/apple/t6050-j714c.dts
-+++ b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-@@ -533,7 +533,9 @@ &pmgr4 {
- 	status = "okay";
- };
- 
-+/* macOS turns FAB1_SOC on once at boot and never gates it (as on the J714s). */
- &ps_fab1_soc {
-+	apple,always-on;
- 	status = "okay";
- };
- 
--- 
-2.56.0
-
-From 9d175b35d31254f32195da1df26fc89a11660a31 Mon Sep 17 00:00:00 2001
+From 68256d6e9ae122d5840de98ce229b53d8c029a42 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Sat, 28 Nov 2026 22:04:05 +0100
-Subject: [PATCH 19/19] arm64: dts: apple: t6050-j714c: describe the board as
+Subject: [PATCH 16/17] arm64: dts: apple: t6050-j714c: describe the board as
  the J714s
 
 The J714cAP 27.2 (26B123) device tree template is the J714sAP's apart
@@ -1912,13 +1820,14 @@ J714s has the same include order).
 The J714s DTB is unchanged by the shared-file edit.
 
 Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
+[r28 port: regenerated from the current upstream t6050-j714s.dts with the same J714c values. Adjusted for upstream: t6050-soc-max.dtsi included for the Max PMIC buses (e36ad0d661e3); Touch ID through the shared t6050-touchid.dtsi with the j714c factory files; media engines through t6050-media.dtsi; camera through t6050-isp.dtsi; speakers through the shared t6050-sn012776-speakers.dtsi with its dai-link@1 deleted (amps described, no speaker link, as before). The peripherals.dtsi conditions gained T6050_J714C beside upstream T6050_ATCn_USB4_ROUTER.]
 ---
- arch/arm64/boot/dts/apple/t6050-j714c.dts     | 1231 +++++++++++------
+ arch/arm64/boot/dts/apple/t6050-j714c.dts     | 1080 ++++++++++-------
  .../boot/dts/apple/t6050-peripherals.dtsi     |    4 +-
- 2 files changed, 836 insertions(+), 399 deletions(-)
+ 2 files changed, 637 insertions(+), 447 deletions(-)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714c.dts b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-index ea5ec5cb5..b49cc6afc 100644
+index fd4dfbab0090..6d174aa4a7d2 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714c.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714c.dts
 @@ -4,10 +4,14 @@
@@ -1940,7 +1849,7 @@ index ea5ec5cb5..b49cc6afc 100644
   *
   * Copyright The Asahi Linux Contributors
   */
-@@ -18,16 +22,32 @@
+@@ -22,20 +26,31 @@
  #include <dt-bindings/leds/common.h>
  #include "t6050-max.dtsi"
  
@@ -1969,15 +1878,19 @@ index ea5ec5cb5..b49cc6afc 100644
  	model = "Apple MacBook Pro (14-inch, M5 Max, 2026)";
  	chassis-type = "laptop";
  
- 	aliases {
+-	aliases {
 -		serial0 = &dockchannel;
 -		/* kboot fills the N1's factory addresses from /chosen through these */
 -		wifi0 = &n1_alpha;
 -		bluetooth0 = &n1_beta;
- 		/* the boot loader reserves the SEP firmware and adds its manifests through this alias */
- 		sep = &sep;
- 	};
-@@ -49,33 +69,54 @@ framebuffer0: framebuffer@0 {
+-		/* the boot loader reserves the SEP firmware and adds its manifests through this alias */
+-		sep = &sep;
+-	};
+-
+ 	chosen {
+ 		#address-cells = <2>;
+ 		#size-cells = <2>;
+@@ -53,33 +68,54 @@ framebuffer0: framebuffer@0 {
  };
  
  /*
@@ -2046,7 +1959,7 @@ index ea5ec5cb5..b49cc6afc 100644
  		reset-gpios = <&pinctrl_ap 80 GPIO_ACTIVE_LOW>;
  		status = "disabled";
  
-@@ -91,7 +132,7 @@ port00: pci@0,0 {
+@@ -95,7 +131,7 @@ port00: pci@0,0 {
  				<0 0 0 3 &port00 0 0 0 2>,
  				<0 0 0 4 &port00 0 0 0 3>;
  
@@ -2055,7 +1968,7 @@ index ea5ec5cb5..b49cc6afc 100644
  		n1_control: control@0,0 {
  			compatible = "pci106b,1900";
  			reg = <0x10000 0x0 0x0 0x0 0x0>;
-@@ -112,13 +153,179 @@ n1_beta: bluetooth@0,2 {
+@@ -116,13 +152,179 @@ n1_beta: bluetooth@0,2 {
  			local-bd-address = [00 00 00 00 00 00];
  		};
  	};
@@ -2238,7 +2151,7 @@ index ea5ec5cb5..b49cc6afc 100644
  &atc3_phy_mbox {
  	status = "disabled";
  };
-@@ -139,217 +346,121 @@ &usb_drd3_dart_1 {
+@@ -143,218 +345,121 @@ &usb_drd3_dart_1 {
  	status = "disabled";
  };
  
@@ -2501,6 +2414,7 @@ index ea5ec5cb5..b49cc6afc 100644
  };
  
 -#include "t6050-peripherals.dtsi"
+-#include "t6050-media.dtsi"
 +/*
 + * Right port (ATC2): hpm2 on nub-spmi-a1, with USB and the USB4/Thunderbolt router. The
 + * inventory's nub-spmi-a1 has the generation 4 bus's three register windows and IRQ (ADT
@@ -2558,7 +2472,7 @@ index ea5ec5cb5..b49cc6afc 100644
   */
  &ps_pms {
  	status = "okay";
-@@ -372,10 +483,10 @@ &pmp0_mbox {
+@@ -377,10 +482,10 @@ &pmp0_mbox {
  };
  
  &pmp0 {
@@ -2571,7 +2485,7 @@ index ea5ec5cb5..b49cc6afc 100644
  	apple,pmc = <1>;
  	apple,pmc-pmgr = <63>;
  	status = "okay";
-@@ -385,172 +496,41 @@ &pmp0_report {
+@@ -390,231 +495,282 @@ &pmp0_report {
  	status = "okay";
  };
  
@@ -2601,15 +2515,10 @@ index ea5ec5cb5..b49cc6afc 100644
  	apple,pmp = <&pmp0>;
  };
  
-+/* The 14-inch M5 Max has High Power mode, as the 14-inch M5 Pro */
-+&clpc {
-+	apple,high-power-mode;
-+};
-+
- &sgx {
- 	power-domains = <&pmp0_gfx>;
- };
- 
+-&sgx {
+-	power-domains = <&pmp0_gfx>;
+-};
+-
 -#include "t6050-max-pmp-tunables.dtsi"
 -
 -#include "t6050-max-atc2.dtsi"
@@ -2743,94 +2652,89 @@ index ea5ec5cb5..b49cc6afc 100644
 -			63 2e 00 06 02 69 4f 53 00 00 00 00];
 -};
 -
--/* The video decoder, its DART and power states. */
--&pmgr4 {
+-/* The camera. The loader sets the platform ID from the ADT isp0 sensor-type (0x73). */
+-#include "t6050-isp.dtsi"
+-
+-/*
+- * The SEP (ADT sep, dart-sep): its mailbox, and its power domain with the two
+- * fabric parents left to the firmware, which genpd votes on and never turns off.
+- * The SEP and its DART are enabled by the driver after its policy is selected.
+- */
+-&sep_mbox {
 -	status = "okay";
 -};
 -
--/* macOS turns FAB1_SOC on once at boot and never gates it (as on the J714s). */
--&ps_fab1_soc {
--	apple,always-on;
+-&ps_sep {
 -	status = "okay";
 -};
 -
--&ps_avd_sys {
+-&ps_fab8_soc {
+-	apple,firmware-owned;
 -	status = "okay";
 -};
 -
--&avd_dart {
+-&ps_fab0_piogw {
+-	apple,firmware-owned;
 -	status = "okay";
 -};
 -
--&avd {
--	status = "okay";
--};
--
- /*
-  * The SEP (ADT sep, dart-sep): its mailbox, and its power domain with the two
-  * fabric parents left to the firmware, which genpd votes on and never turns off.
-@@ -575,7 +555,7 @@ &ps_fab0_piogw {
- };
- 
- /*
+-/*
 - * Touch ID (ADT spi2/mesa), wired as on the J714s: J616s's Mesa sensor (sensor-id 0x3356) at 8 MHz on
-+ * Touch ID (ADT spi2/mesa): J616s's Mesa sensor (sensor-id 0x3356) at 8 MHz on
-  * chip select 0, powered by NUB GPIO 21 (function-mesa_pwr), data ready on AP
-  * GPIO 138. The controller's clock (ADT clock-ids 451) is the 24 MHz reference.
-  */
-@@ -610,24 +590,380 @@ mesa: fingerprint@0 {
- 	};
+- * chip select 0, powered by NUB GPIO 21 (function-mesa_pwr), data ready on AP
+- * GPIO 138. The controller's clock (ADT clock-ids 451) is the 24 MHz reference.
+- */
+-&ps_nub_gpio {
+-	status = "okay";
+-};
+-
+-&nub_gpio0 {
+-	status = "okay";
+-};
+-
+-&ps_spi2 {
+-	status = "okay";
+-};
+-
+-&spi2 {
+-	clocks = <&clkref>;
+-	status = "okay";
+-
+-	mesa: fingerprint@0 {
+-		compatible = "apple,mesa-fingerprint";
+-		reg = <0>;
+-		spi-max-frequency = <8000000>;
+-		spi-cpol;
+-		spi-cs-setup-delay-ns = <20>;
+-		spi-cs-hold-delay-ns = <20>;
+-		enable-gpios = <&nub_gpio0 21 GPIO_ACTIVE_HIGH>;
+-		interrupt-parent = <&pinctrl_ap>;
+-		interrupts = <138 IRQ_TYPE_EDGE_RISING>;
+-		/* Per-device factory data from this Mac's own iBoot system container */
+-		firmware-name = "apple/mesacal-j714c.bin", "apple/msrk-j714c.bin";
+-	};
+-};
+-
+ /* The 14-inch M5 Max has High Power mode, as the 14-inch M5 Pro */
+ &clpc {
+ 	apple,high-power-mode;
  };
  
--/* The 14-inch M5 Max has High Power mode, as the 14-inch M5 Pro */
--&clpc {
--	apple,high-power-mode;
-+/*
-+ * The ProRes engine (apr0) and its DART, in the SCODEC power state. Its
-+ * parent fab7-soc also feeds the display pipeline, so it is left to the
-+ * firmware, as fab0-piogw is.
-+ */
-+&ps_fab7_soc {
-+	apple,firmware-owned;
-+	status = "okay";
-+};
-+
-+&ps_scodec {
-+	status = "okay";
-+};
-+
-+&apr0_dart {
-+	status = "okay";
-+};
-+
-+&apr0 {
-+	status = "okay";
- };
- 
- /*
+-/*
 - * GPU (G17C) and internal panel: the J714s's hand-off description. The loader finds
 - * the GPU through the "gpu" alias and checks for "apple,agx-g17s"; the driver reads
 - * G17S or G17C from the GPU's ID registers and takes the M5 Max configuration itself.
 - * The node has no operating points of its own. The 14.2-inch panel is the J714s's.
-+ * Both JPEG engines and their shared DART, under the media fabric that the
-+ * video encoder above already enables.
-  */
+- */
 -#include "t6050-j714s-gpu-panel.dtsi"
-+&ps_jpg {
-+	status = "okay";
++&sgx {
++	power-domains = <&pmp0_gfx>;
 +};
 +
-+&jpeg0_dart {
-+	status = "okay";
-+};
++/* Touch ID: the SEP and the Mesa sensor, with this Mac's own calibration and root key */
++#define T6050_TOUCHID_FIRMWARE	"apple/mesacal-j714c.bin", "apple/msrk-j714c.bin"
++#include "t6050-touchid.dtsi"
 +
-+&jpeg0 {
-+	status = "okay";
-+};
-+
-+&jpeg1 {
-+	status = "okay";
-+};
++#include "t6050-media.dtsi"
 +
 +#include "t6050-max-pmp-tunables.dtsi"
  
@@ -2844,16 +2748,25 @@ index ea5ec5cb5..b49cc6afc 100644
 + * name. A key this SMC lacks only drops its channel.
 + *
 + * Discovery refuses to run once any temperature channel exists, so the shared
-+ * temperature nodes go (their keys are discovered anyway), and so does
-+ * apple,soc-die-keys, whose channel would also count. Only the macsmc_soc_die
-+ * thermal zone is lost.
++ * temperature nodes go (their keys are discovered anyway). apple,soc-die-keys
++ * ("TCMb") stays from t6050-die0.dtsi: the discovered TCMb channel supplies the
++ * macsmc_soc_die thermal zone, the GPU thermal governor's hotspot input.
   */
 +#include "hwmon-common.dtsi"
 +#include "hwmon-fan-dual.dtsi"
 +#include "hwmon-laptop.dtsi"
 +
 +&smc_hwmon {
-+	/delete-property/ apple,soc-die-keys;
++	/*
++	 * SoC die limits from the J714sAP ADT's PMP nub (iop-pmp0-nub): the PMP's
++	 * fast die control holds the average die temperature at
++	 * fast-die-ctrl-ts-avg-temp (100 C), and its lts-config carries the 110 C
++	 * limit that T6030 and T8132 give as the fast-die-ctrl-loop target. The GPU
++	 * thermal governor settles the hotspot at the passive trip.
++	 */
++	apple,soc-die-passive-millicelsius = <100000>;
++	apple,soc-die-hot-millicelsius = <110000>;
++
 +	/delete-node/ temperature-TH0x;
 +	/delete-node/ temperature-TB0T;
 +	/delete-node/ temperature-TCHP;
@@ -2877,7 +2790,7 @@ index ea5ec5cb5..b49cc6afc 100644
 +};
 +
 +/* The J716c and J714s camera (J714cAP ADT isp0); the loader sets the J714c sensor type, 0x73. */
-+#include "t6050-j716c-isp.dtsi"
++#include "t6050-isp.dtsi"
 +
 +/*
 + * The J714s camera sizes, used as they are on the J714c.
@@ -3027,127 +2940,19 @@ index ea5ec5cb5..b49cc6afc 100644
 +	apple,wake-reason-names = "pwrbtn", "lid", "sdconn", "charger", "wifibt",
 +				  "trackpadkeyboard", "acattach", "acdetach", "USB-C_plug",
 +				  "USB2_plug", "USB2_wake", "aupo", "rtc";
++	/* Woken for one of these alone, the system sleeps again without user space */
++	apple,dark-wake-reasons = "USB-C_plug", "wifibt";
 +};
 +
 +/*
 + * Sound through the AOP, as on J813: its audio service runs the serializers, the
 + * CS42L84 headphone jack on admac-base-ns TX2/RX2 and the six SN012776 speaker amps
-+ * on TX0, their voltage and current sense on RX0 (ADT iop-audio-controller).
-+ *
-+ * The amps (ADT /arm-io/i2c1/audio-speaker* and /arm-io/i2c3/audio-speaker*) share
-+ * one shutdown line, AP pin 107 (function-reset of the first), and one fault
-+ * interrupt, pin 106. The ADT's speaker-config gives amp N playback slot N, its
-+ * voltage sense in slot 4N and current sense in 4N+2, in the order of the first
-+ * amp's speakerN: left woofer 1, right woofer 1, left woofer 2, right woofer 2,
-+ * left tweeter, right tweeter. The firmware's speaker frame is 250 BCLKs of 12 MHz
-+ * (ADT audio-speaker stream), which the amps' ratio detection rejects.
++ * (t6050-sn012776-speakers.dtsi, included after the card).
 + *
 + * J714c: no speaker protection has played on this board yet, so the card below has no
 + * speaker link and the AOP audio service no "spkr" or "sense" channel; the amps stay
 + * described and in shutdown (their SDZ supply is never enabled).
 + */
-+/ {
-+	speaker_sdz: regulator-sn012776-sdz {
-+		compatible = "regulator-fixed";
-+		regulator-name = "sn012776-sdz";
-+		gpios = <&pinctrl_ap 107 GPIO_ACTIVE_HIGH>;
-+		enable-active-high;
-+	};
-+};
-+
-+&i2c1 {
-+	status = "okay";
-+
-+	speaker_left_woof1: codec@38 {
-+		compatible = "ti,sn012776", "ti,tas2764";
-+		reg = <0x38>;
-+		SDZ-supply = <&speaker_sdz>;
-+		apple,sdz-group-fail-closed;
-+		#sound-dai-cells = <0>;
-+		sound-name-prefix = "Left Woofer 1";
-+		interrupts-extended = <&pinctrl_ap 106 IRQ_TYPE_LEVEL_LOW>;
-+		ti,imon-slot-no = <2>;
-+		ti,vmon-slot-no = <0>;
-+		ti,bclk-ratio = <250>;
-+	};
-+
-+	speaker_left_woof2: codec@39 {
-+		compatible = "ti,sn012776", "ti,tas2764";
-+		reg = <0x39>;
-+		SDZ-supply = <&speaker_sdz>;
-+		apple,sdz-group-fail-closed;
-+		#sound-dai-cells = <0>;
-+		sound-name-prefix = "Left Woofer 2";
-+		interrupts-extended = <&pinctrl_ap 106 IRQ_TYPE_LEVEL_LOW>;
-+		ti,imon-slot-no = <10>;
-+		ti,vmon-slot-no = <8>;
-+		ti,bclk-ratio = <250>;
-+	};
-+
-+	speaker_left_tweet: codec@3a {
-+		compatible = "ti,sn012776", "ti,tas2764";
-+		reg = <0x3a>;
-+		SDZ-supply = <&speaker_sdz>;
-+		apple,sdz-group-fail-closed;
-+		#sound-dai-cells = <0>;
-+		sound-name-prefix = "Left Tweeter";
-+		interrupts-extended = <&pinctrl_ap 106 IRQ_TYPE_LEVEL_LOW>;
-+		ti,imon-slot-no = <18>;
-+		ti,vmon-slot-no = <16>;
-+		ti,bclk-ratio = <250>;
-+	};
-+};
-+
-+/* The I2C power states have no described parent (SIO), as for i2c1 and i2c2 */
-+&ps_i2c3 {
-+	/delete-property/ power-domains;
-+	status = "okay";
-+};
-+
-+&i2c3 {
-+	/* The ADT gives i2c1, i2c2 and i2c3 the same clock-ids (4) */
-+	clocks = <&clkref>;
-+	status = "okay";
-+
-+	speaker_right_woof1: codec@3b {
-+		compatible = "ti,sn012776", "ti,tas2764";
-+		reg = <0x3b>;
-+		SDZ-supply = <&speaker_sdz>;
-+		apple,sdz-group-fail-closed;
-+		#sound-dai-cells = <0>;
-+		sound-name-prefix = "Right Woofer 1";
-+		interrupts-extended = <&pinctrl_ap 106 IRQ_TYPE_LEVEL_LOW>;
-+		ti,imon-slot-no = <6>;
-+		ti,vmon-slot-no = <4>;
-+		ti,bclk-ratio = <250>;
-+	};
-+
-+	speaker_right_woof2: codec@3c {
-+		compatible = "ti,sn012776", "ti,tas2764";
-+		reg = <0x3c>;
-+		SDZ-supply = <&speaker_sdz>;
-+		apple,sdz-group-fail-closed;
-+		#sound-dai-cells = <0>;
-+		sound-name-prefix = "Right Woofer 2";
-+		interrupts-extended = <&pinctrl_ap 106 IRQ_TYPE_LEVEL_LOW>;
-+		ti,imon-slot-no = <14>;
-+		ti,vmon-slot-no = <12>;
-+		ti,bclk-ratio = <250>;
-+	};
-+
-+	speaker_right_tweet: codec@3d {
-+		compatible = "ti,sn012776", "ti,tas2764";
-+		reg = <0x3d>;
-+		SDZ-supply = <&speaker_sdz>;
-+		apple,sdz-group-fail-closed;
-+		#sound-dai-cells = <0>;
-+		sound-name-prefix = "Right Tweeter";
-+		interrupts-extended = <&pinctrl_ap 106 IRQ_TYPE_LEVEL_LOW>;
-+		ti,imon-slot-no = <22>;
-+		ti,vmon-slot-no = <20>;
-+		ti,bclk-ratio = <250>;
-+	};
-+};
 +
 +/*
 + * The CS42L84 headphone codec (ADT /arm-io/i2c2/audio-codec-output): its reset line
@@ -3168,9 +2973,26 @@ index ea5ec5cb5..b49cc6afc 100644
 +};
 +
  / {
- 	sound {
+-	sound {
++	sound: sound {
  		compatible = "apple,j714-macaudio", "apple,macaudio";
-@@ -668,9 +1004,8 @@ &aop {
+ 		model = "MacBook Pro J714";
+ 		#address-cells = <1>;
+@@ -635,6 +791,13 @@ codec {
+ 	};
+ };
+ 
++#include "t6050-sn012776-speakers.dtsi"
++
++/* The J714c card has no speaker link (see above): the amps stay described only */
++&sound {
++	/delete-node/ dai-link@1;
++};
++
+ /* The AOP, booted through its setup port, with its sensor and audio services. */
+ &aop_mbox {
+ 	status = "okay";
+@@ -653,9 +816,8 @@ &aop {
  };
  
  /*
@@ -3182,7 +3004,7 @@ index ea5ec5cb5..b49cc6afc 100644
   */
  &admac_base_ns {
  	status = "okay";
-@@ -683,6 +1018,108 @@ &admac_ec_proxy {
+@@ -668,6 +830,34 @@ &admac_ec_proxy {
  &aop_audio {
  	apple,chassis-name = "J714";
  	apple,machine-kind = "MacBook Pro";
@@ -3191,88 +3013,14 @@ index ea5ec5cb5..b49cc6afc 100644
  	dma-names = "cout", "cin", "hpai";
  };
 +
-+/* The video decoder (J714cAP ADT avd0), its DART and power states. */
-+&pmgr4 {
-+	status = "okay";
-+};
-+
-+/* macOS turns FAB1_SOC on once at boot and never gates it. */
-+&ps_fab1_soc {
-+	apple,always-on;
-+	status = "okay";
-+};
-+
-+&ps_avd_sys {
-+	status = "okay";
-+};
-+
-+&avd_dart {
-+	status = "okay";
-+};
-+
-+&avd {
-+	status = "okay";
-+};
-+
-+/*
-+ * The video encoder (J714cAP ADT ave0), its DARTs and the VENC0 power states. Like
-+ * FAB1_SOC, macOS sets FAB0_SOC active once at boot and never gates it; the PIO
-+ * gateway above it is left to the firmware.
-+ */
-+&ps_fab1_piogw {
-+	apple,firmware-owned;
-+	status = "okay";
-+};
-+
-+&ps_fab0_soc {
-+	apple,always-on;
-+	status = "okay";
-+};
-+
-+&ps_venc0_sys {
-+	status = "okay";
-+};
-+
-+&ps_venc0_dma {
-+	status = "okay";
-+};
-+
-+&ps_venc0_pipe4 {
-+	status = "okay";
-+};
-+
-+&ps_venc0_pipe5 {
-+	status = "okay";
-+};
-+
-+&ps_venc0_me0 {
-+	status = "okay";
-+};
-+
-+&ps_venc0_me1 {
-+	status = "okay";
-+};
-+
-+&ave0_dart {
-+	status = "okay";
-+};
-+
-+&ave0_dart1 {
-+	status = "okay";
-+};
-+
-+&ave0 {
-+	status = "okay";
-+};
-+
 +/* HDMI, through ATC3 and the on-board DP-to-HDMI converter */
 +#include "t6050-j714s-hdmi.dtsi"
 +
 +/*
-+ * The camera has no light the kernel drives here; the DCP draws upstream's software indicator
-+ * (#2561) while the camera streams. DRM owns swap slots 0 and 1 on this DCP (no
-+ * apple,iomfb-surfaces), so the indicator takes slot 3, as on J615: in slot 2 it would only
-+ * show where the desktop is transparent.
++ * The camera has no light the kernel drives here; the DCP draws the software indicator while
++ * the camera streams. DRM owns swap slots 0 and 1 on this DCP (no apple,iomfb-surfaces), so
++ * the indicator takes slot 3, as on J615: in slot 2 it would only show where the desktop is
++ * transparent.
 + */
 +&dcp {
 +	apple,camera-indicator-surface = <3>;
@@ -3292,2156 +3040,35 @@ index ea5ec5cb5..b49cc6afc 100644
 +	gpio-reserved-ranges = <0 14>, <15 64>, <80 1>, <82 3>;
 +};
 diff --git a/arch/arm64/boot/dts/apple/t6050-peripherals.dtsi b/arch/arm64/boot/dts/apple/t6050-peripherals.dtsi
-index c7a6178d2..fea9141c7 100644
+index 1d0f29ed5bd1..518a9eb2d066 100644
 --- a/arch/arm64/boot/dts/apple/t6050-peripherals.dtsi
 +++ b/arch/arm64/boot/dts/apple/t6050-peripherals.dtsi
-@@ -1575,7 +1575,7 @@ acio_phy_cpu0: phy-coproc@2a3148000 {
+@@ -1578,7 +1578,7 @@ acio_phy_cpu0: phy-coproc@2a3148000 {
  
  
- 
--#if !defined(T6050_J714S) && !defined(T6050_J716C)
-+#if !defined(T6050_J714C) && !defined(T6050_J714S) && !defined(T6050_J716C)
+ /* Boards describing ATC0's USB4 router describe this DART with its PCIe tunnel instead. */
+-#if !defined(T6050_J714S) && !defined(T6050_J716C) && !defined(T6050_ATC0_USB4_ROUTER)
++#if !defined(T6050_J714C) && !defined(T6050_J714S) && !defined(T6050_J716C) && !defined(T6050_ATC0_USB4_ROUTER)
  	apciec0_dart: iommu@2a4000000 {
  		compatible = "apple,t6050-dart", "apple,t8110-dart";
  		reg = <0x2 0xa4000000 0x0 0x20000>;
-@@ -1596,7 +1596,7 @@ apciec0_piodma: dma-controller@2a4068000 {
- 		status = "disabled";
+@@ -1600,7 +1600,7 @@ apciec0_piodma: dma-controller@2a4068000 {
  	};
  
--#if !defined(T6050_J714S) && !defined(T6050_J716C)
-+#if !defined(T6050_J714C) && !defined(T6050_J714S) && !defined(T6050_J716C)
+ /* Boards describing ATC1's USB4 router describe this DART with its PCIe tunnel instead. */
+-#if !defined(T6050_J714S) && !defined(T6050_J716C) && !defined(T6050_ATC1_USB4_ROUTER)
++#if !defined(T6050_J714C) && !defined(T6050_J714S) && !defined(T6050_J716C) && !defined(T6050_ATC1_USB4_ROUTER)
  	apciec1_dart: iommu@2ac000000 {
  		compatible = "apple,t6050-dart", "apple,t8110-dart";
  		reg = <0x2 0xac000000 0x0 0x20000>;
 -- 
-2.56.0
+2.56.1
 
-From edf11ddd623bf71e8d044148025eab45b949ef8c Mon Sep 17 00:00:00 2001
-From: Erik Bourget <erik@ebourget.net>
-Date: Tue, 24 Nov 2026 09:29:53 -0500
-Subject: [PATCH] ASoC: apple: t8152-aop-audio: serve speaker sense from a
- driver-owned ring
-
-On T8142 and T6050 multi-amp speaker streams, the AOP firmware's
-serializer carries 8 or 12 16-bit V/I sense slots back on base-ns ADMAC
-RX with no hardware frame-start marker. Previously, the sense front-end
-opened the ADMAC channel directly and realigned it only when speaker
-playback prepared a stopped serializer. When PipeWire stops, prepares
-and restarts the sense front-end while the speaker serializer is already
-running in pwrd (which happens deterministically on stream start and on
-any capture XRUN recovery), the ADMAC RX channel restarts mid-frame at an
-arbitrary 16-bit word offset modulo the channel count, misattributing V/I
-sense samples across amplifiers.
-
-Move multi-amp sense capture onto a driver-owned cyclic ring (SenseRing,
-matching aop_spkr.rs):
-
-- Arm the ADMAC RX ring on the stopped serializer immediately before
-  every spkr pwrd transition so ring offset 0 is always slot 0 of a
-  frame, and stop it after pw0 (releasing the ring and channel on spkr
-  shutdown while the fabric is still powered).
-- On a playback re-prepare while spkr is already running, mute the
-  speaker codecs before cycling pw0 -> ring start -> pwrd (propagating
-  any mute error to abort the clock transition so amps never see BCLK
-  stop while active), and drop PAUSE/RESUME on playback so the playback
-  DMA never resumes mid-frame either.
-- Deliver whole-frame chunks in 2.5 ms (120-frame) periods from the
-  80 ms ring to the attached VMALLOC sense front-end; signal XRUN before
-  copying if the incoming frames would overrun unread capture data in
-  the ALSA buffer, and re-check ring lap timing after the copy before
-  publishing the updated front-end pointer.
-- Keep the mono T8152 (sense_ring = false) path unchanged.
-
-Signed-off-by: Erik Bourget <erik@ebourget.net>
----
- sound/soc/apple/t8152_aop_audio.rs | 924 ++++++++++++++++++++++++++---
- 1 file changed, 835 insertions(+), 89 deletions(-)
-
-diff --git a/sound/soc/apple/t8152_aop_audio.rs b/sound/soc/apple/t8152_aop_audio.rs
-index b3286d1f01419..a586570d67ec3 100644
---- a/sound/soc/apple/t8152_aop_audio.rs
-+++ b/sound/soc/apple/t8152_aop_audio.rs
-@@ -19,28 +19,36 @@
- //! `pw0 ` (which also brings up the audio fabric), prepare requests `pwrd`
- //! (the firmware then runs the serializer and its clocks) and shutdown goes
- //! back to `pw0 `. On T8152 and T8142 the serializer (MCA) leaves are the
--//! AP's to power; on T6050 the firmware powers them itself. The
--//! front-end PCMs are plain dmaengine PCMs on the base-ns channels; macaudio
--//! links them to the codecs.
-+//! AP's to power; on T6050 the firmware powers them itself. The front-end PCMs
-+//! are plain dmaengine PCMs on the base-ns channels except for speaker V/I
-+//! sense on multi-amp streams, which is served from a driver-owned cyclic ring
-+//! (`SenseRing`) armed on the stopped serializer before every `pwrd` so sense
-+//! capture starts and restarts stay frame-aligned. Macaudio links them to the
-+//! codecs.
- //!
- //! Copyright (C) The Asahi Linux Contributors
- //! Copyright (C) 2026 The Aurora Silicon Contributors
- 
--use core::{mem, ptr, slice};
-+use core::{
-+    ffi::c_void,
-+    mem, ptr, slice,
-+    sync::atomic::{
-+        fence, AtomicBool, AtomicI32, AtomicI64, AtomicPtr, AtomicU64, AtomicUsize, Ordering,
-+    },
-+};
- 
- use kernel::{
--    bindings, c_str,
--    device,
-+    bindings, c_str, device,
-     device::Core,
-     error::from_err_ptr,
--    module_platform_driver, of, platform,
-+    module_platform_driver, new_mutex, of, platform,
-     prelude::*,
-     soc::apple::aop::{from_fourcc, EPICService, AOP},
-     str::CString,
-     sync::{
-         aref::ARef,
-         atomic::{Atomic, AtomicFlag, Relaxed},
--        Arc, ArcBorrow,
-+        Arc, ArcBorrow, Mutex,
-     },
-     types::{ForeignOwnable, Opaque},
-     workqueue::{self, impl_has_work, new_work, Work, WorkItem},
-@@ -227,6 +235,439 @@ impl Service {
-     }
- }
- 
-+/// Serialized power state of the speaker back-end (`spkr`).
-+struct SpkrState {
-+    open: bool,
-+    running: bool,
-+    resume_run: bool,
-+}
-+
-+const SENSE_RATE: u64 = 48000;
-+const NSEC_PER_SEC: u64 = 1_000_000_000;
-+/// 2.5 ms periods (120 frames at 48 kHz), 32 of them: an 80 ms ring, delivered
-+/// in whole-frame chunks small enough that a 512-frame front-end period
-+/// completes well within its headroom. Both 8-channel (16 B/frame -> 1920 B)
-+/// and 12-channel (24 B/frame -> 2880 B) periods stay aligned to whole frames
-+/// and to the ADMAC's 48-byte RX FIFO threshold.
-+const SENSE_RING_PERIOD_FRAMES: usize = 120;
-+const SENSE_RING_PERIODS: usize = 32;
-+const SENSE_RING_FRAMES: usize = SENSE_RING_PERIOD_FRAMES * SENSE_RING_PERIODS;
-+const SENSE_RING_NS: u64 = SENSE_RING_FRAMES as u64 * NSEC_PER_SEC / SENSE_RATE;
-+const SENSE_RING_PERIOD_NS: u64 = SENSE_RING_PERIOD_FRAMES as u64 * NSEC_PER_SEC / SENSE_RATE;
-+/// SNDRV_PCM_STATE_RUNNING and _XRUN (cast macros the bindings do not carry).
-+const PCM_STATE_RUNNING: bindings::snd_pcm_state_t = 3;
-+const PCM_STATE_XRUN: bindings::snd_pcm_state_t = 4;
-+
-+/// The ring may have gone round once or more in `elapsed_ns` since the last
-+/// callback: its position alone cannot tell a lap from no advance, or two laps
-+/// from one. The DMA runs at the sense rate and its reported position lags it
-+/// by less than a ring period, so a lap needs at least the ring's time less a
-+/// period.
-+fn sense_ring_may_lap(elapsed_ns: i64) -> bool {
-+    elapsed_ns < 0 || elapsed_ns as u64 + SENSE_RING_PERIOD_NS >= SENSE_RING_NS
-+}
-+
-+/// Returns whether `incoming` frames fit strictly inside the capture front-end
-+/// ring buffer of `buffer_frames` without overwriting unread frames
-+/// (`unread_alsa`) or frames already copied since the last pointer sync
-+/// (`pending`), and without advancing the modulo pointer back to the same
-+/// position (an exact full-buffer advance is ambiguous to ALSA's pointer check).
-+fn sense_ring_has_fe_space(
-+    buffer_frames: usize,
-+    unread_alsa: usize,
-+    pending: usize,
-+    incoming: usize,
-+) -> bool {
-+    unread_alsa
-+        .checked_add(pending)
-+        .and_then(|used| used.checked_add(incoming))
-+        .is_some_and(|total| total < buffer_frames)
-+}
-+
-+/// The driver-owned speaker sense capture (base-ns ADMAC RX): a cyclic ring
-+/// armed on the stopped serializer before every `pwrd`, so ring offset 0 is
-+/// slot 0 of a frame and every whole-frame offset is a frame start. The sense
-+/// front-end copies whole frames out of this ring instead of starting or
-+/// stopping the ADMAC channel while the serializer runs, which otherwise slips
-+/// the V/I sense slots modulo the channel count.
-+///
-+/// The ring fields change only with the channel stopped and synchronized (no
-+/// callback runs); `start` publishes them before the channel starts.
-+struct SenseRing {
-+    frame_bytes: usize,
-+    chan: AtomicPtr<bindings::dma_chan>,
-+    cpu: AtomicPtr<u8>,
-+    handle: AtomicU64,
-+    cookie: AtomicI32,
-+    /// Ring offset (a whole frame) up to which the callback has consumed the data.
-+    done: AtomicUsize,
-+    /// When `done` was last moved (or the ring started), CLOCK_MONOTONIC ns.
-+    done_at: AtomicI64,
-+    /// The attached sense front-end, or null; cleared under that front-end's
-+    /// stream lock, which the callback holds while it uses the front-end.
-+    sub: AtomicPtr<bindings::snd_pcm_substream>,
-+    /// Frames delivered to the front-end since its start; changed under its
-+    /// stream lock.
-+    fe_pos: AtomicUsize,
-+    /// The front-end runs (its trigger sets this under the stream lock).
-+    fe_running: AtomicBool,
-+}
-+
-+impl SenseRing {
-+    fn new(frame_bytes: usize) -> Self {
-+        Self {
-+            frame_bytes,
-+            chan: AtomicPtr::new(ptr::null_mut()),
-+            cpu: AtomicPtr::new(ptr::null_mut()),
-+            handle: AtomicU64::new(0),
-+            cookie: AtomicI32::new(0),
-+            done: AtomicUsize::new(0),
-+            done_at: AtomicI64::new(0),
-+            sub: AtomicPtr::new(ptr::null_mut()),
-+            fe_pos: AtomicUsize::new(0),
-+            fe_running: AtomicBool::new(false),
-+        }
-+    }
-+
-+    fn period_bytes(&self) -> usize {
-+        SENSE_RING_PERIOD_FRAMES * self.frame_bytes
-+    }
-+
-+    fn ring_bytes(&self) -> usize {
-+        SENSE_RING_FRAMES * self.frame_bytes
-+    }
-+
-+    /// Requests the channel and the ring (once per speaker session) and starts
-+    /// the cyclic transfer. The caller holds `spkr_state` with the fabric
-+    /// powered and the serializer stopped (`pw0 `).
-+    fn start(&self, dev: &device::Device) -> Result<()> {
-+        let ring_bytes = self.ring_bytes();
-+        let period_bytes = self.period_bytes();
-+        let mut chan = self.chan.load(Ordering::Acquire);
-+        if chan.is_null() {
-+            // SAFETY: the device is live and the name is NUL-terminated.
-+            chan = from_err_ptr(unsafe {
-+                bindings::dma_request_chan(dev.as_raw(), c"sense".as_char_ptr())
-+            })?;
-+            let mut handle: bindings::dma_addr_t = 0;
-+            // SAFETY: the channel's device is the ADMAC; it outlives the ring,
-+            // which `release` frees before releasing the channel.
-+            let cpu = unsafe {
-+                bindings::dma_alloc_attrs(
-+                    (*(*chan).device).dev,
-+                    ring_bytes,
-+                    &mut handle,
-+                    bindings::GFP_KERNEL,
-+                    0,
-+                )
-+            };
-+            if cpu.is_null() {
-+                // SAFETY: requested above, unused.
-+                unsafe { bindings::dma_release_channel(chan) };
-+                return Err(ENOMEM);
-+            }
-+            self.cpu.store(cpu.cast(), Ordering::Release);
-+            self.handle.store(handle as u64, Ordering::Release);
-+            self.chan.store(chan, Ordering::Release);
-+        }
-+        let handle = self.handle.load(Ordering::Acquire) as bindings::dma_addr_t;
-+        let mut cfg = bindings::dma_slave_config::default();
-+        cfg.direction = bindings::dma_transfer_direction_DMA_DEV_TO_MEM;
-+        cfg.src_addr_width = bindings::dma_slave_buswidth_DMA_SLAVE_BUSWIDTH_2_BYTES;
-+        cfg.src_port_window_size = 4;
-+        // SAFETY: `chan` is our live, stopped channel; the descriptor is ours
-+        // until submitted.
-+        unsafe {
-+            let dma = (*chan).device;
-+            let ret = match (*dma).device_config {
-+                Some(f) => f(chan, &mut cfg),
-+                None => ENOSYS.to_errno(),
-+            };
-+            if ret < 0 {
-+                return Err(Error::from_errno(ret));
-+            }
-+            let prep = (*dma).device_prep_dma_cyclic.ok_or(ENOSYS)?;
-+            let desc = prep(
-+                chan,
-+                handle,
-+                ring_bytes,
-+                period_bytes,
-+                bindings::dma_transfer_direction_DMA_DEV_TO_MEM,
-+                bindings::dma_ctrl_flags_DMA_PREP_INTERRUPT as _,
-+            );
-+            if desc.is_null() {
-+                return Err(EIO);
-+            }
-+            (*desc).callback = Some(sense_ring_done);
-+            (*desc).callback_param = ptr::from_ref(self).cast_mut().cast();
-+            self.done.store(0, Ordering::Release);
-+            // SAFETY: no preconditions.
-+            self.done_at.store(bindings::ktime_get(), Ordering::Release);
-+            let cookie = ((*desc).tx_submit.ok_or(EIO)?)(desc);
-+            if cookie < 0 {
-+                return Err(Error::from_errno(cookie));
-+            }
-+            self.cookie.store(cookie, Ordering::Release);
-+            if let Some(f) = (*dma).device_issue_pending {
-+                f(chan);
-+            }
-+        }
-+        Ok(())
-+    }
-+
-+    /// Stops the transfer and waits for its callback; a no-op without a channel.
-+    fn stop(&self) {
-+        let chan = self.chan.load(Ordering::Acquire);
-+        if chan.is_null() {
-+            return;
-+        }
-+        // SAFETY: our live channel; terminate and synchronize are valid on an
-+        // idle channel too.
-+        unsafe {
-+            let dma = (*chan).device;
-+            if let Some(f) = (*dma).device_terminate_all {
-+                f(chan);
-+            }
-+            if let Some(f) = (*dma).device_synchronize {
-+                f(chan);
-+            }
-+        }
-+    }
-+
-+    /// Stops, then frees the ring and releases the channel (with the fabric
-+    /// still powered).
-+    fn release(&self) {
-+        self.stop();
-+        let chan = self.chan.swap(ptr::null_mut(), Ordering::AcqRel);
-+        if chan.is_null() {
-+            return;
-+        }
-+        // SAFETY: the transfer is stopped and synchronized; the ring was
-+        // allocated on this channel's device in `start`.
-+        unsafe {
-+            bindings::dma_free_attrs(
-+                (*(*chan).device).dev,
-+                self.ring_bytes(),
-+                self.cpu.swap(ptr::null_mut(), Ordering::AcqRel).cast(),
-+                self.handle.load(Ordering::Acquire) as bindings::dma_addr_t,
-+                0,
-+            );
-+            bindings::dma_release_channel(chan);
-+        }
-+    }
-+
-+    fn attach(&self, substream: *mut bindings::snd_pcm_substream) {
-+        self.fe_running.store(false, Ordering::Relaxed);
-+        self.fe_pos.store(0, Ordering::Relaxed);
-+        self.sub.store(substream, Ordering::Release);
-+    }
-+
-+    /// Detaches the front-end under its stream lock: a callback that read the
-+    /// pointer before takes the same lock, sees the front-end gone and leaves
-+    /// it alone.
-+    ///
-+    /// # Safety
-+    ///
-+    /// `substream` must be the attached front-end, in its close.
-+    unsafe fn detach(&self, substream: *mut bindings::snd_pcm_substream) {
-+        // SAFETY: by the caller's contract.
-+        unsafe {
-+            let flags = bindings::_snd_pcm_stream_lock_irqsave(substream);
-+            self.sub.store(ptr::null_mut(), Ordering::Release);
-+            self.fe_running.store(false, Ordering::Relaxed);
-+            bindings::snd_pcm_stream_unlock_irqrestore(substream, flags);
-+        }
-+    }
-+
-+    /// Copies `bytes` (whole frames) from ring offset `from` into a running
-+    /// front-end's buffer.
-+    ///
-+    /// # Safety
-+    ///
-+    /// `sub` must be a substream this ring had attached. The substream itself
-+    /// belongs to the PCM and outlives the ring's use of it: the ring stops
-+    /// and synchronizes with this callback before the card can go away.
-+    unsafe fn deliver(
-+        &self,
-+        sub: *mut bindings::snd_pcm_substream,
-+        from: usize,
-+        bytes: usize,
-+        last_ns: i64,
-+    ) {
-+        let frame_bytes = self.frame_bytes;
-+        let ring_bytes = self.ring_bytes();
-+        // SAFETY: by the caller's contract; the stream lock orders this with
-+        // the trigger, the pointer callback and `detach`.
-+        let flags = unsafe { bindings::_snd_pcm_stream_lock_irqsave(sub) };
-+        let rt = if self.sub.load(Ordering::Acquire) == sub {
-+            // SAFETY: still attached under the lock; the runtime lives until
-+            // after the front-end's close.
-+            unsafe { (*sub).runtime }
-+        } else {
-+            ptr::null_mut()
-+        };
-+        // SAFETY: an attached front-end's runtime (see above).
-+        if !rt.is_null()
-+            && self.fe_running.load(Ordering::Relaxed)
-+            && unsafe { (*rt).state } == PCM_STATE_RUNNING
-+            && unsafe { (*rt).frame_bits } as usize == frame_bytes * 8
-+        {
-+            // SAFETY: no preconditions.
-+            if sense_ring_may_lap(unsafe { bindings::ktime_get() } - last_ns) {
-+                // SAFETY: a running front-end, under its stream lock.
-+                unsafe { bindings::snd_pcm_stop(sub, PCM_STATE_XRUN) };
-+            } else {
-+                // SAFETY: as above; status and control are valid while running.
-+                let (area, frames, period, hw_ptr, appl_ptr, boundary) = unsafe {
-+                    (
-+                        (*rt).dma_area,
-+                        (*rt).buffer_size as usize,
-+                        (*rt).period_size as usize,
-+                        (*(*rt).status).hw_ptr as usize,
-+                        (*(*rt).control).appl_ptr as usize,
-+                        (*rt).boundary as usize,
-+                    )
-+                };
-+                let ring = self.cpu.load(Ordering::Acquire);
-+                let incoming = bytes / frame_bytes;
-+                if !area.is_null() && !ring.is_null() && frames > 0 && incoming > 0 {
-+                    let mut pos = self.fe_pos.load(Ordering::Relaxed);
-+                    let unread_alsa = if hw_ptr >= appl_ptr {
-+                        hw_ptr - appl_ptr
-+                    } else if boundary > 0 {
-+                        hw_ptr + boundary - appl_ptr
-+                    } else {
-+                        frames
-+                    };
-+                    let pending = (pos % frames + frames - hw_ptr % frames) % frames;
-+                    if !sense_ring_has_fe_space(frames, unread_alsa, pending, incoming) {
-+                        // SAFETY: a running front-end, under its stream lock.
-+                        unsafe { bindings::snd_pcm_stop(sub, PCM_STATE_XRUN) };
-+                    } else {
-+                        let first = pos;
-+                        let mut src = from;
-+                        let mut left = incoming;
-+                        while left > 0 {
-+                            let off = pos % frames;
-+                            let n = left.min(frames - off).min((ring_bytes - src) / frame_bytes);
-+                            // SAFETY: `n` frames fit at `off` in the front-end
-+                            // buffer and at `src` in the ring; post-copy lap
-+                            // validation below rejects the batch if DMA could
-+                            // have reached `from` before the copy finished.
-+                            unsafe {
-+                                ptr::copy_nonoverlapping(
-+                                    ring.add(src),
-+                                    area.add(off * frame_bytes),
-+                                    n * frame_bytes,
-+                                )
-+                            };
-+                            pos += n;
-+                            left -= n;
-+                            src = (src + n * frame_bytes) % ring_bytes;
-+                        }
-+                        fence(Ordering::Acquire);
-+                        // SAFETY: no preconditions.
-+                        if sense_ring_may_lap(unsafe { bindings::ktime_get() } - last_ns) {
-+                            // SAFETY: a running front-end, under its stream lock.
-+                            unsafe { bindings::snd_pcm_stop(sub, PCM_STATE_XRUN) };
-+                        } else {
-+                            self.fe_pos.store(pos, Ordering::Relaxed);
-+                            if first / period.max(1) != pos / period.max(1) {
-+                                // SAFETY: a running, attached front-end, under its stream lock.
-+                                unsafe { bindings::snd_pcm_period_elapsed_under_stream_lock(sub) };
-+                            }
-+                        }
-+                    }
-+                }
-+            }
-+        }
-+        // SAFETY: locked above.
-+        unsafe { bindings::snd_pcm_stream_unlock_irqrestore(sub, flags) };
-+    }
-+
-+    /// The ring may have lapped since the last callback: stop a running
-+    /// front-end with an XRUN rather than delivering frames shifted in time
-+    /// against playback.
-+    ///
-+    /// # Safety
-+    ///
-+    /// As for [`SenseRing::deliver`].
-+    unsafe fn lost(&self, sub: *mut bindings::snd_pcm_substream) {
-+        // SAFETY: as in `deliver`.
-+        let flags = unsafe { bindings::_snd_pcm_stream_lock_irqsave(sub) };
-+        if self.sub.load(Ordering::Acquire) == sub && self.fe_running.load(Ordering::Relaxed) {
-+            // SAFETY: an attached front-end, under its stream lock; its
-+            // runtime lives until after its close.
-+            let rt = unsafe { (*sub).runtime };
-+            // SAFETY: as above.
-+            if !rt.is_null() && unsafe { (*rt).state } == PCM_STATE_RUNNING {
-+                // SAFETY: a running front-end, under its stream lock.
-+                unsafe { bindings::snd_pcm_stop(sub, PCM_STATE_XRUN) };
-+            }
-+        }
-+        // SAFETY: locked above.
-+        unsafe { bindings::snd_pcm_stream_unlock_irqrestore(sub, flags) };
-+    }
-+}
-+
-+/// The ring's period callback (the ADMAC tasklet): hands the whole frames
-+/// written since the last call to a running sense front-end, or drops them.
-+///
-+/// # Safety
-+///
-+/// `param` is the `SenseRing` that set up the transfer; `stop` synchronizes
-+/// with this callback before the ring changes or goes away.
-+unsafe extern "C" fn sense_ring_done(param: *mut c_void) {
-+    // SAFETY: by the function's contract.
-+    let ring = unsafe { &*param.cast::<SenseRing>() };
-+    let chan = ring.chan.load(Ordering::Acquire);
-+    if chan.is_null() {
-+        return;
-+    }
-+    let mut state = bindings::dma_tx_state {
-+        last: 0,
-+        used: 0,
-+        residue: 0,
-+        in_flight_bytes: 0,
-+    };
-+    // SAFETY: our live channel and cookie.
-+    let status = unsafe {
-+        match (*(*chan).device).device_tx_status {
-+            Some(f) => f(chan, ring.cookie.load(Ordering::Acquire), &mut state),
-+            None => return,
-+        }
-+    };
-+    // SAFETY: no preconditions.
-+    let now_ns = unsafe { bindings::ktime_get() };
-+    let ring_bytes = ring.ring_bytes();
-+    let frame_bytes = ring.frame_bytes;
-+    let residue = state.residue as usize;
-+    if status == bindings::dma_status_DMA_ERROR || residue > ring_bytes {
-+        return;
-+    }
-+    // The device wrote everything up to here before it reported the residue.
-+    fence(Ordering::SeqCst);
-+    let now = (ring_bytes - residue) % ring_bytes / frame_bytes * frame_bytes;
-+    let from = ring.done.swap(now, Ordering::AcqRel);
-+    let last_ns = ring.done_at.swap(now_ns, Ordering::AcqRel);
-+    let sub = ring.sub.load(Ordering::Acquire);
-+    if sense_ring_may_lap(now_ns - last_ns) {
-+        if !sub.is_null() {
-+            // SAFETY: a substream the ring had attached (`lost` re-checks under its lock).
-+            unsafe { ring.lost(sub) };
-+        }
-+        return;
-+    }
-+    let bytes = (now + ring_bytes - from) % ring_bytes;
-+    if bytes == 0 {
-+        return;
-+    }
-+    if !sub.is_null() {
-+        // SAFETY: a substream the ring had attached (`deliver` re-checks under its lock).
-+        unsafe { ring.deliver(sub, from, bytes, last_ns) };
-+    }
-+}
-+
- #[pin_data]
- struct T8152AopAudio {
-     dev: ARef<device::Device>,
-@@ -235,10 +676,12 @@ struct T8152AopAudio {
-     cout: Service,
-     cin: Service,
-     spkr: Service,
-+    #[pin]
-+    spkr_state: Mutex<SpkrState>,
-+    /// Driver-owned cyclic sense ring when the speaker stream returns V/I sense.
-+    sense_ring: Option<SenseRing>,
-     mca: KVec<PowerDomain>,
-     cfg: &'static HwConfig,
--    /// The open sense capture front-end, if any.
--    sense: Atomic<*mut bindings::snd_pcm_substream>,
-     hpai: Service,
-     /// The microphone array's leaves (`LEAP_NAMES`); empty without one.
-     leap: KVec<PowerDomain>,
-@@ -404,66 +847,133 @@ impl T8152AopAudio {
-         Ok(())
-     }
- 
--    /// The sense capture's back-end. Its front-end requests the ADMAC
--    /// channel next, and the ADMAC only answers while the firmware holds
--    /// the audio fabric up, which it does while a service is in `pw0 ` or
--    /// `pwrd`. Opening the sense before any other stream since boot (as
--    /// speakersafetyd does) otherwise faults the bus (SError). Shutdown
--    /// leaves the service in `pw0 `, as the other streams do.
-+    /// The sense capture's back-end. Opening the sense before any other stream
-+    /// since boot attaches `spkr` and raises `pw0 ` so the audio fabric is up
-+    /// without disturbing an already-running speaker stream.
-     fn sense_startup(&self) -> Result<()> {
-+        let st = self.spkr_state.lock();
-         self.attach(&self.spkr)?;
--        if !self.spkr.running.load(Relaxed) {
-+        if !st.running {
-             self.set_power(&self.spkr, POWER_STATE_PW0)?;
-         }
-         Ok(())
-     }
- 
--    /// `pwrd`: the firmware starts the serializer clocks and the stream.
--    fn run(&self, svc: &Service) -> Result<()> {
--        if svc.running.load(Relaxed) {
--            return Ok(());
-+    fn spkr_startup(&self) -> Result<()> {
-+        let mut st = self.spkr_state.lock();
-+        self.attach(&self.spkr)?;
-+        self.set_power(&self.spkr, POWER_STATE_PW0)?;
-+        if let Err(e) = self.mca_up() {
-+            let _ = self.set_power(&self.spkr, POWER_STATE_PW0);
-+            return Err(e);
-         }
--        if ptr::eq(svc, &self.spkr) && self.cfg.realign_sense {
--            self.realign_sense();
-+        st.open = true;
-+        st.running = false;
-+        st.resume_run = false;
-+        self.spkr.running.store(false, Relaxed);
-+        Ok(())
-+    }
-+
-+    /// Arms the sense ring on the stopped serializer, then raises `pwrd`.
-+    fn spkr_start_with_ring(&self, st: &mut SpkrState, ring: &SenseRing) -> Result<()> {
-+        ring.stop();
-+        ring.start(&self.dev)?;
-+        if let Err(e) = self.set_power(&self.spkr, POWER_STATE_PWRD) {
-+            ring.stop();
-+            return Err(e);
-         }
--        self.set_power(svc, POWER_STATE_PWRD)?;
--        svc.running.store(true, Relaxed);
-+        st.running = true;
-+        self.spkr.running.store(true, Relaxed);
-         Ok(())
-     }
- 
--    /// Before the speaker's serializer starts, restart a running sense
--    /// capture at a frame boundary. The sense words are the serializer's RX,
--    /// which the firmware stops anywhere in a frame; a capture that stays
--    /// open across speaker streams (speakersafetyd keeps it) would carry
--    /// the partial frame forward and attribute one amplifier's voltage and
--    /// current to another. Nothing flows while the serializer is stopped,
--    /// so this loses no data; the partial frame reads as zeros.
--    fn realign_sense(&self) {
--        let ss = self.sense.load(Relaxed);
--        if ss.is_null() {
-+    /// Speaker prepare: when a sense ring is in use, every playback prepare
-+    /// starts a fresh serializer with the ring armed first so offset 0 is slot
-+    /// 0 of a frame. If the serializer was still running (re-prepare after an
-+    /// underrun or resume), `quiesce` mutes the amps before stopping the clock.
-+    fn spkr_prepare(&self, quiesce: impl FnOnce() -> Result<()>) -> Result<()> {
-+        let mut st = self.spkr_state.lock();
-+        let Some(ring) = &self.sense_ring else {
-+            if !st.running {
-+                self.set_power(&self.spkr, POWER_STATE_PWRD)?;
-+                st.running = true;
-+                self.spkr.running.store(true, Relaxed);
-+            }
-+            return Ok(());
-+        };
-+        if st.running {
-+            quiesce()?;
-+            self.set_power(&self.spkr, POWER_STATE_PW0)?;
-+            st.running = false;
-+            self.spkr.running.store(false, Relaxed);
-+        }
-+        self.spkr_start_with_ring(&mut st, ring)
-+    }
-+
-+    fn spkr_stop_locked(&self, st: &mut SpkrState) {
-+        if st.running {
-+            if let Err(e) = self.set_power(&self.spkr, POWER_STATE_PW0) {
-+                dev_err!(self.dev, "spkr: pw0 failed: {:?}\n", e);
-+            }
-+            st.running = false;
-+            self.spkr.running.store(false, Relaxed);
-+        }
-+        if let Some(ring) = &self.sense_ring {
-+            ring.stop();
-+        }
-+    }
-+
-+    fn spkr_hw_free(&self) {
-+        if self.sense_ring.is_none() {
-             return;
-         }
--        // SAFETY: the sense front-end's open and close and this back-end's
--        // prepare all run under the card's DPCM mutex, so `ss` is live; its
--        // stream lock orders this against the front-end's trigger.
--        unsafe {
--            bindings::snd_pcm_stream_lock_irq(ss);
--            let rt = (*ss).runtime;
--            if !rt.is_null() && (*rt).state == SNDRV_PCM_STATE_RUNNING {
--                let chan = bindings::snd_dmaengine_pcm_get_chan(ss);
--                let ops = &*(*chan).device;
--                if let (Some(pause), Some(resume)) = (ops.device_pause, ops.device_resume) {
--                    pause(chan);
--                    let frame = ((*rt).frame_bits / 8) as usize;
--                    let pos = bindings::snd_dmaengine_pcm_pointer(ss) as usize;
--                    if frame != 0 && pos < (*rt).buffer_size as usize && !(*rt).dma_area.is_null() {
--                        ptr::write_bytes((*rt).dma_area.add(pos * frame), 0, frame);
--                    }
--                    resume(chan);
--                }
-+        let mut st = self.spkr_state.lock();
-+        self.spkr_stop_locked(&mut st);
-+    }
-+
-+    fn spkr_shutdown(&self) {
-+        {
-+            let mut st = self.spkr_state.lock();
-+            st.open = false;
-+            st.resume_run = false;
-+            self.spkr_stop_locked(&mut st);
-+            // Release the ring and its ADMAC channel while the fabric is still
-+            // powered (`pw0 `) and before the MCA leaves power down.
-+            if let Some(ring) = &self.sense_ring {
-+                ring.release();
-             }
--            bindings::snd_pcm_stream_unlock_irq(ss);
-         }
-+        self.mca_down();
-+    }
-+
-+    fn spkr_suspend(&self) {
-+        if self.sense_ring.is_none() {
-+            return;
-+        }
-+        let mut st = self.spkr_state.lock();
-+        st.resume_run = st.running;
-+        self.spkr_stop_locked(&mut st);
-+    }
-+
-+    fn spkr_resume(&self) -> Result<()> {
-+        let Some(ring) = &self.sense_ring else {
-+            return Ok(());
-+        };
-+        let mut st = self.spkr_state.lock();
-+        if !mem::take(&mut st.resume_run) || !st.open {
-+            return Ok(());
-+        }
-+        self.spkr_start_with_ring(&mut st, ring)
-+    }
-+
-+    /// `pwrd`: the firmware starts the serializer clocks and the stream.
-+    fn run(&self, svc: &Service) -> Result<()> {
-+        if svc.running.load(Relaxed) {
-+            return Ok(());
-+        }
-+        self.set_power(svc, POWER_STATE_PWRD)?;
-+        svc.running.store(true, Relaxed);
-+        Ok(())
-     }
- 
-     /// The clocks run from prepare on: the codecs see a bit clock as soon
-@@ -550,8 +1060,6 @@ const FORMATS: u64 = bindings::BINDINGS_SNDRV_PCM_FMTBIT_S24_LE;
- /// SNDRV_PCM_FMTBIT_S16_LE (1 << SNDRV_PCM_FORMAT_S16_LE), which the
- /// bindings do not export.
- const FMTBIT_S16_LE: u64 = 1 << 2;
--/// SNDRV_PCM_STATE_RUNNING, likewise.
--const SNDRV_PCM_STATE_RUNNING: bindings::snd_pcm_state_t = 3;
- 
- /// What differs between the machines: the shape of the firmware's `spkr`
- /// stream (ADT iop-audio-controller/audio-speaker).
-@@ -561,9 +1069,9 @@ struct HwConfig {
-     /// Words the amplifiers send back on the stream's RX side (V/I sense).
-     sense_channels: u32,
-     sense_formats: u64,
--    /// The sense capture is the speaker stream's RX: restart it at a frame
--    /// boundary whenever the speaker starts (see `realign_sense`).
--    realign_sense: bool,
-+    /// The sense capture is the speaker stream's RX: serve it from a
-+    /// driver-owned cyclic ring armed before every `pwrd` (see `SenseRing`).
-+    sense_ring: bool,
-     /// The AP powers the serializer (MCA) leaves.
-     ap_mca: bool,
-     /// The AP powers the microphone array's LEAP leaves. Without it the
-@@ -577,7 +1085,7 @@ static HW_CFG_T8152: HwConfig = HwConfig {
-     spkr_channels: 1,
-     sense_channels: 2,
-     sense_formats: FORMATS,
--    realign_sense: false,
-+    sense_ring: false,
-     ap_mca: true,
-     ap_leap: true,
- };
-@@ -589,19 +1097,19 @@ static HW_CFG_T8142: HwConfig = HwConfig {
-     spkr_channels: 4,
-     sense_channels: 8,
-     sense_formats: FMTBIT_S16_LE,
--    realign_sense: true,
-+    sense_ring: true,
-     ap_mca: true,
-     ap_leap: true,
- };
- 
--/// J714s: six amplifiers in 32-bit slots 0-5, their voltage and current
--/// sense back as twelve 16-bit slots on the stream's RX, as on J813. The
--/// MCA and LEAP leaves have no AP power state: the firmware powers them.
-+/// J714s / J716c: six amplifiers in 32-bit slots 0-5, their voltage and
-+/// current sense back as twelve 16-bit slots on the stream's RX, as on J813.
-+/// The MCA and LEAP leaves have no AP power state: the firmware powers them.
- static HW_CFG_T6050: HwConfig = HwConfig {
-     spkr_channels: 6,
-     sense_channels: 12,
-     sense_formats: FMTBIT_S16_LE,
--    realign_sense: true,
-+    sense_ring: true,
-     ap_mca: false,
-     ap_leap: false,
- };
-@@ -615,7 +1123,7 @@ static HW_CFG_T8142_6AMP: HwConfig = HwConfig {
-     spkr_channels: 6,
-     sense_channels: 12,
-     sense_formats: FMTBIT_S16_LE,
--    realign_sense: true,
-+    sense_ring: true,
-     ap_mca: true,
-     ap_leap: true,
- };
-@@ -749,6 +1257,54 @@ unsafe fn dmaengine_open(
-     }
- }
- 
-+/// The sense ring behind a front-end substream, `None` for every other stream.
-+///
-+/// # Safety
-+///
-+/// `component` must be this driver's live registered component and `substream`
-+/// a live substream of one of its links.
-+unsafe fn sense_ring<'a>(
-+    component: *mut bindings::snd_soc_component,
-+    substream: *mut bindings::snd_pcm_substream,
-+) -> Option<&'a SenseRing> {
-+    // SAFETY: by the caller's contract.
-+    let (data, rtd) = unsafe { (component_data(component), substream_rtd(substream)) };
-+    // SAFETY: as above.
-+    if unsafe { rtd_is_be(rtd) || is_playback(substream) } {
-+        return None;
-+    }
-+    // SAFETY: as above.
-+    if unsafe { fe_index(rtd) } != Some(2) {
-+        return None;
-+    }
-+    data.sense_ring.as_ref()
-+}
-+
-+/// The sense front-end's buffer: plain memory the ring callback copies whole
-+/// frames into.
-+fn sense_open(substream: *mut bindings::snd_pcm_substream, formats: u64) -> i32 {
-+    // SAFETY: a live substream in its open.
-+    unsafe {
-+        if (*substream).dma_buffer.dev.type_ == bindings::SNDRV_DMA_TYPE_UNKNOWN as i32 {
-+            let ret = bindings::snd_pcm_set_managed_buffer(
-+                substream,
-+                bindings::SNDRV_DMA_TYPE_VMALLOC as i32,
-+                ptr::null_mut(),
-+                0,
-+                0,
-+            );
-+            if ret < 0 {
-+                return ret;
-+            }
-+        }
-+        let mut hw = pcm_hw();
-+        hw.info |= bindings::SNDRV_PCM_INFO_BLOCK_TRANSFER | bindings::SNDRV_PCM_INFO_BATCH;
-+        hw.formats = formats;
-+        (*(*substream).runtime).hw = hw;
-+    }
-+    0
-+}
-+
- /// # Safety
- ///
- /// Called by ASoC on this driver's component with live arguments.
-@@ -773,6 +1329,16 @@ unsafe extern "C" fn asoc_pcm_open(
-     let Some(name) = FE_DMA_NAMES[fe][usize::from(!playback)] else {
-         return ENODEV.to_errno();
-     };
-+    if fe == 2 && !playback {
-+        if let Some(ring) = &data.sense_ring {
-+            let ret = sense_open(substream, data.cfg.sense_formats);
-+            if ret < 0 {
-+                return ret;
-+            }
-+            ring.attach(substream);
-+            return 0;
-+        }
-+    }
-     // SAFETY: the device is live and the name is NUL-terminated.
-     let chan = match from_err_ptr(unsafe {
-         bindings::dma_request_chan(data.dev.as_raw(), name.as_char_ptr())
-@@ -789,8 +1355,14 @@ unsafe extern "C" fn asoc_pcm_open(
-     if ret < 0 {
-         // SAFETY: the open failed, so the channel is still ours.
-         unsafe { bindings::dma_release_channel(chan) };
--    } else if fe == 2 && !playback {
--        data.sense.store(substream, Relaxed);
-+    } else if fe == 1 && playback && data.sense_ring.is_some() {
-+        // The playback slots line up only when prepare starts a fresh
-+        // serializer: a paused DMA restarted mid-frame would shift them.
-+        // SAFETY: `dmaengine_open` initialized the runtime above.
-+        unsafe {
-+            (*(*substream).runtime).hw.info &=
-+                !(bindings::SNDRV_PCM_INFO_PAUSE | bindings::SNDRV_PCM_INFO_RESUME);
-+        }
-     }
-     ret
- }
-@@ -807,9 +1379,10 @@ unsafe extern "C" fn asoc_pcm_close(
-         return 0;
-     }
-     // SAFETY: as above.
--    let data = unsafe { component_data(component) };
--    if data.sense.load(Relaxed) == substream {
--        data.sense.store(ptr::null_mut(), Relaxed);
-+    if let Some(ring) = unsafe { sense_ring(component, substream) } {
-+        // SAFETY: the attached sense front-end, in its close.
-+        unsafe { ring.detach(substream) };
-+        return 0;
-     }
-     // SAFETY: the dmaengine runtime was set up in `asoc_pcm_open`.
-     unsafe { bindings::snd_dmaengine_pcm_close_release_chan(substream) }
-@@ -824,7 +1397,8 @@ unsafe extern "C" fn asoc_pcm_hw_params(
-     params: *mut bindings::snd_pcm_hw_params,
- ) -> i32 {
-     // SAFETY: by the caller's contract.
--    if unsafe { rtd_is_be(substream_rtd(substream)) } {
-+    if unsafe { rtd_is_be(substream_rtd(substream)) || sense_ring(component, substream).is_some() }
-+    {
-         return 0;
-     }
-     // SAFETY: the dmaengine runtime was set up in `asoc_pcm_open`.
-@@ -849,15 +1423,6 @@ unsafe extern "C" fn asoc_pcm_hw_params(
-     } else {
-         cfg.src_port_window_size = window;
-     }
--    // The sense capture: the frame size its channel restarts aligned to
--    // (apple-admac reads a u32 here; see `realign_sense`).
--    // SAFETY: by the caller's contract.
--    let data = unsafe { component_data(component) };
--    let mut frame_bytes = channels * cfg.src_addr_width as u32;
--    if ptr::eq(substream, data.sense.load(Relaxed)) && data.cfg.realign_sense {
--        cfg.peripheral_config = ptr::from_mut(&mut frame_bytes).cast();
--        cfg.peripheral_size = mem::size_of::<u32>();
--    }
-     // SAFETY: `chan` is the live channel behind the substream.
-     unsafe {
-         match (*(*chan).device).device_config {
-@@ -871,7 +1436,7 @@ unsafe extern "C" fn asoc_pcm_hw_params(
- ///
- /// Called by ASoC on this driver's component with live arguments.
- unsafe extern "C" fn asoc_pcm_trigger(
--    _component: *mut bindings::snd_soc_component,
-+    component: *mut bindings::snd_soc_component,
-     substream: *mut bindings::snd_pcm_substream,
-     cmd: i32,
- ) -> i32 {
-@@ -879,6 +1444,27 @@ unsafe extern "C" fn asoc_pcm_trigger(
-     if unsafe { rtd_is_be(substream_rtd(substream)) } {
-         return 0;
-     }
-+    // The sense attaches to the ring at its next whole frame; ALSA holds the
-+    // stream lock, which the ring callback takes too.
-+    // SAFETY: as above.
-+    if let Some(ring) = unsafe { sense_ring(component, substream) } {
-+        match cmd as u32 {
-+            bindings::SNDRV_PCM_TRIGGER_START => {
-+                ring.fe_pos.store(0, Ordering::Relaxed);
-+                ring.fe_running.store(true, Ordering::Relaxed);
-+            }
-+            bindings::SNDRV_PCM_TRIGGER_RESUME | bindings::SNDRV_PCM_TRIGGER_PAUSE_RELEASE => {
-+                ring.fe_running.store(true, Ordering::Relaxed);
-+            }
-+            bindings::SNDRV_PCM_TRIGGER_STOP
-+            | bindings::SNDRV_PCM_TRIGGER_SUSPEND
-+            | bindings::SNDRV_PCM_TRIGGER_PAUSE_PUSH => {
-+                ring.fe_running.store(false, Ordering::Relaxed);
-+            }
-+            _ => return EINVAL.to_errno(),
-+        }
-+        return 0;
-+    }
-     // SAFETY: the dmaengine runtime was set up in `asoc_pcm_open`.
-     unsafe { bindings::snd_dmaengine_pcm_trigger(substream, cmd) }
- }
-@@ -889,11 +1475,12 @@ unsafe extern "C" fn asoc_pcm_trigger(
- ///
- /// Called by ASoC on this driver's component with a live substream.
- unsafe extern "C" fn asoc_pcm_sync_stop(
--    _component: *mut bindings::snd_soc_component,
-+    component: *mut bindings::snd_soc_component,
-     substream: *mut bindings::snd_pcm_substream,
- ) -> i32 {
-     // SAFETY: by the caller's contract.
--    if unsafe { rtd_is_be(substream_rtd(substream)) } {
-+    if unsafe { rtd_is_be(substream_rtd(substream)) || sense_ring(component, substream).is_some() }
-+    {
-         return 0;
-     }
-     // SAFETY: the dmaengine runtime was set up in `asoc_pcm_open`.
-@@ -904,13 +1491,20 @@ unsafe extern "C" fn asoc_pcm_sync_stop(
- ///
- /// Called by ASoC on this driver's component with live arguments.
- unsafe extern "C" fn asoc_pcm_pointer(
--    _component: *mut bindings::snd_soc_component,
-+    component: *mut bindings::snd_soc_component,
-     substream: *mut bindings::snd_pcm_substream,
- ) -> bindings::snd_pcm_uframes_t {
-     // SAFETY: by the caller's contract.
-     if unsafe { rtd_is_be(substream_rtd(substream)) } {
-         return (-i64::from(bindings::ENOTSUPP)) as bindings::snd_pcm_uframes_t;
-     }
-+    // SAFETY: as above; ALSA calls this under the stream lock with a live runtime.
-+    if let Some(ring) = unsafe { sense_ring(component, substream) } {
-+        // SAFETY: as above.
-+        let frames = unsafe { (*(*substream).runtime).buffer_size } as usize;
-+        return (ring.fe_pos.load(Ordering::Relaxed) % frames.max(1))
-+            as bindings::snd_pcm_uframes_t;
-+    }
-     // SAFETY: the dmaengine runtime was set up in `asoc_pcm_open`.
-     unsafe { bindings::snd_dmaengine_pcm_pointer(substream) }
- }
-@@ -976,6 +1570,31 @@ unsafe fn be_service<'a>(
-     Some((data, svc))
- }
- 
-+/// Mutes a back-end's codecs (the amps); `__soc_pcm_prepare` unmutes them right
-+/// after `be_prepare`.
-+///
-+/// # Safety
-+///
-+/// `rtd` must be a live back-end runtime, in its prepare.
-+unsafe fn mute_codecs(rtd: *mut bindings::snd_soc_pcm_runtime) -> Result<()> {
-+    // SAFETY: by the caller's contract; the codec DAIs follow the CPU DAIs in `dais`.
-+    unsafe {
-+        let link = (*rtd).dai_link;
-+        let cpus = (*link).num_cpus as usize;
-+        for i in 0..(*link).num_codecs as usize {
-+            let ret = bindings::snd_soc_dai_digital_mute(
-+                *(*rtd).dais.add(cpus + i),
-+                1,
-+                bindings::SNDRV_PCM_STREAM_PLAYBACK as i32,
-+            );
-+            if ret < 0 {
-+                return Err(Error::from_errno(ret));
-+            }
-+        }
-+    }
-+    Ok(())
-+}
-+
- /// # Safety
- ///
- /// Called by ASoC with a live DAI of this component and a live substream.
-@@ -995,7 +1614,12 @@ unsafe extern "C" fn be_startup(
-         }
-         return 0;
-     };
--    match data.startup(svc) {
-+    let res = if ptr::eq(svc, &data.spkr) {
-+        data.spkr_startup()
-+    } else {
-+        data.startup(svc)
-+    };
-+    match res {
-         Ok(()) => 0,
-         Err(e) => e.to_errno(),
-     }
-@@ -1012,12 +1636,34 @@ unsafe extern "C" fn be_prepare(
-     let Some((data, svc)) = (unsafe { be_service(dai, substream) }) else {
-         return 0;
-     };
--    match data.prepare(svc) {
-+    let res = if ptr::eq(svc, &data.spkr) {
-+        // SAFETY: the back-end runtime of this substream is live for the call.
-+        data.spkr_prepare(|| unsafe { mute_codecs(substream_rtd(substream)) })
-+    } else {
-+        data.prepare(svc)
-+    };
-+    match res {
-         Ok(()) => 0,
-         Err(e) => e.to_errno(),
-     }
- }
- 
-+/// # Safety
-+///
-+/// Called by ASoC with a live DAI of this component and a live substream.
-+unsafe extern "C" fn be_hw_free(
-+    substream: *mut bindings::snd_pcm_substream,
-+    dai: *mut bindings::snd_soc_dai,
-+) -> i32 {
-+    // SAFETY: by the caller's contract.
-+    if let Some((data, svc)) = unsafe { be_service(dai, substream) } {
-+        if ptr::eq(svc, &data.spkr) {
-+            data.spkr_hw_free();
-+        }
-+    }
-+    0
-+}
-+
- /// # Safety
- ///
- /// Called by ASoC with a live DAI of this component and a live substream.
-@@ -1027,7 +1673,31 @@ unsafe extern "C" fn be_shutdown(
- ) {
-     // SAFETY: by the caller's contract.
-     if let Some((data, svc)) = unsafe { be_service(dai, substream) } {
--        data.shutdown(svc);
-+        if ptr::eq(svc, &data.spkr) {
-+            data.spkr_shutdown();
-+        } else {
-+            data.shutdown(svc);
-+        }
-+    }
-+}
-+
-+/// # Safety
-+///
-+/// Called by ASoC on this driver's registered component.
-+unsafe extern "C" fn asoc_suspend(component: *mut bindings::snd_soc_component) -> i32 {
-+    // SAFETY: by the caller's contract.
-+    unsafe { component_data(component) }.spkr_suspend();
-+    0
-+}
-+
-+/// # Safety
-+///
-+/// Called by ASoC on this driver's registered component.
-+unsafe extern "C" fn asoc_resume(component: *mut bindings::snd_soc_component) -> i32 {
-+    // SAFETY: by the caller's contract.
-+    match unsafe { component_data(component) }.spkr_resume() {
-+        Ok(()) => 0,
-+        Err(e) => e.to_errno(),
-     }
- }
- 
-@@ -1049,6 +1719,7 @@ impl DaiOps {
-             be: bindings::snd_soc_dai_ops {
-                 startup: Some(be_startup),
-                 prepare: Some(be_prepare),
-+                hw_free: Some(be_hw_free),
-                 shutdown: Some(be_shutdown),
-                 ..fe
-             },
-@@ -1133,6 +1804,8 @@ impl AsocContext {
-         let dais = KBox::new(Opaque::new(dai_drivers(&ops, data.cfg)), GFP_KERNEL)?;
-         let component = bindings::snd_soc_component_driver {
-             name: c"t8152-aop-audio".as_char_ptr(),
-+            suspend: Some(asoc_suspend),
-+            resume: Some(asoc_resume),
-             open: Some(asoc_pcm_open),
-             close: Some(asoc_pcm_close),
-             hw_params: Some(asoc_pcm_hw_params),
-@@ -1530,6 +2203,9 @@ impl platform::Driver for T8152AopAudioDriver {
-                 .is_some_and(|node| node.property_match_string(c"dma-names", c"hpai").is_ok())
-         };
- 
-+        let sense_ring = cfg
-+            .sense_ring
-+            .then(|| SenseRing::new(cfg.sense_channels as usize * 2));
-         let data_dev = dev.clone();
-         let data = Arc::pin_init(
-             pin_init!(T8152AopAudio {
-@@ -1539,9 +2215,14 @@ impl platform::Driver for T8152AopAudioDriver {
-                 cout: Service::new(from_fourcc(b"cout"), "cout", true),
-                 cin: Service::new(from_fourcc(b"cin "), "cin", true),
-                 spkr: Service::new(from_fourcc(b"spkr"), "spkr", false),
-+                spkr_state <- new_mutex!(SpkrState {
-+                    open: false,
-+                    running: false,
-+                    resume_run: false,
-+                }),
-+                sense_ring,
-                 mca,
-                 cfg,
--                sense: Atomic::new(ptr::null_mut()),
-                 hpai: Service::new(from_fourcc(b"hpai"), "hpai", false),
-                 leap,
-                 hpai_want_run: AtomicFlag::new(false),
-@@ -1597,6 +2278,9 @@ impl platform::Driver for T8152AopAudioDriver {
- 
-     fn unbind(_dev: &platform::Device<Core<'_>>, this: Pin<&Self>) {
-         this.unregister();
-+        if let Some(ring) = &this.asoc.data.sense_ring {
-+            ring.release();
-+        }
-     }
- }
- 
-@@ -1606,3 +2290,65 @@ module_platform_driver! {
-     description: "Apple T8152 AOP audio: headphone jack, speakers and microphones",
-     license: "Dual MIT/GPL",
- }
-+
-+#[kunit_tests(snd_soc_apple_t8152_aop_audio)]
-+mod tests {
-+    use super::*;
-+
-+    const fn frames_ns(frames: u64) -> i64 {
-+        (frames * NSEC_PER_SEC / SENSE_RATE) as i64
-+    }
-+
-+    #[test]
-+    fn sense_ring_lap_detection() {
-+        let ring_frames = SENSE_RING_FRAMES as u64;
-+        let period_frames = SENSE_RING_PERIOD_FRAMES as u64;
-+
-+        assert!(!sense_ring_may_lap(0));
-+        assert!(!sense_ring_may_lap(frames_ns(period_frames)));
-+        assert!(!sense_ring_may_lap(frames_ns(ring_frames / 2)));
-+        assert!(!sense_ring_may_lap(
-+            frames_ns(ring_frames - period_frames) - 1
-+        ));
-+
-+        assert!(sense_ring_may_lap(frames_ns(ring_frames - period_frames)));
-+        assert!(sense_ring_may_lap(frames_ns(ring_frames)));
-+        assert!(sense_ring_may_lap(frames_ns(
-+            2 * ring_frames + period_frames
-+        )));
-+        assert!(sense_ring_may_lap(-1));
-+    }
-+
-+    #[test]
-+    fn sense_ring_geometry_covers_8ch_and_12ch() {
-+        assert_eq!(SENSE_RING_NS, 80_000_000);
-+        assert_eq!(SENSE_RING_PERIOD_NS, 2_500_000);
-+
-+        // T8142 4-amp (8ch S16_LE = 16 B/frame) and T8142 6-amp / T6050 (12ch S16_LE = 24 B/frame)
-+        for ch in [HW_CFG_T8142.sense_channels, HW_CFG_T6050.sense_channels] {
-+            let frame = ch as usize * 2;
-+            let ring = SenseRing::new(frame);
-+            assert_eq!(ring.period_bytes() % frame, 0);
-+            assert_eq!(ring.ring_bytes() % ring.period_bytes(), 0);
-+            // Whole multiples of the ADMAC RX FIFO threshold (0x18 * 2 = 48 B)
-+            assert_eq!(ring.period_bytes() % 48, 0);
-+        }
-+    }
-+
-+    #[test]
-+    fn sense_ring_fe_space_guards_overrun() {
-+        // Small legal capture buffer (two 12-frame periods) cannot fit one 120-frame ring period
-+        assert!(!sense_ring_has_fe_space(24, 0, 0, SENSE_RING_PERIOD_FRAMES));
-+        // Exact full-buffer advance (e.g. 120 frames into a 120-frame buffer) wraps the
-+        // modulo pointer back to the same offset, so it must trigger XRUN; strictly less fits.
-+        assert!(!sense_ring_has_fe_space(120, 0, 0, 120));
-+        assert!(sense_ring_has_fe_space(121, 0, 0, 120));
-+        assert!(!sense_ring_has_fe_space(121, 1, 0, 120));
-+        assert!(!sense_ring_has_fe_space(121, 0, 1, 120));
-+        // Coalesced callbacks exceeding remaining space after unread + pending frames trigger XRUN
-+        assert!(sense_ring_has_fe_space(1024, 512, 120, 240));
-+        assert!(!sense_ring_has_fe_space(1024, 512, 240, 360));
-+        // Overflow in unread + pending + incoming fails closed
-+        assert!(!sense_ring_has_fe_space(1024, usize::MAX, 0, 1));
-+    }
-+}
-From b7028feb2f7acdd9e788c38e53a4dab2aedaec18 Mon Sep 17 00:00:00 2001
-From: Erik Bourget <erik@ebourget.net>
-Date: Tue, 24 Nov 2026 15:05:03 -0500
-Subject: [PATCH] ASoC: apple: t8152-aop-audio: guard sense_ring_done against
- stop race
-
-Clear SenseRing's new active flag (Release) before calling
-device_terminate_all() in SenseRing::stop(), and check it (Acquire) both
-before and after device_tx_status() in sense_ring_done().
-
-admac_chan_tasklet() drops adchan->lock before invoking the callback,
-while admac_terminate_all() clears adchan->current_tx under the same
-lock before device_synchronize() kills the tasklet. If sense_ring_done()
-called admac_tx_status() in that window, admac_tx_status() returned
-DMA_IN_PROGRESS with residue = 0, which sense_ring_done() treated as a
-wrap to ring offset 0 and delivered stale tail-of-ring frames (or a
-spurious XRUN). Checking active after device_tx_status() pairs through
-adchan->lock with the store in stop(), ensuring sense_ring_done() bails
-out whenever admac_tx_status() saw the terminated channel.
-
-Signed-off-by: Erik Bourget <erik@ebourget.net>
----
- sound/soc/apple/t8152_aop_audio.rs | 13 +++++++++++++
- 1 file changed, 13 insertions(+)
-
-diff --git a/sound/soc/apple/t8152_aop_audio.rs b/sound/soc/apple/t8152_aop_audio.rs
-index a586570d67ec3..bc95c387dc54a 100644
---- a/sound/soc/apple/t8152_aop_audio.rs
-+++ b/sound/soc/apple/t8152_aop_audio.rs
-@@ -303,6 +303,10 @@ struct SenseRing {
-     done: AtomicUsize,
-     /// When `done` was last moved (or the ring started), CLOCK_MONOTONIC ns.
-     done_at: AtomicI64,
-+    /// True while a cyclic transfer is active; cleared before terminating the
-+    /// channel so `sense_ring_done` never consumes a terminated channel's
-+    /// zero-residue status.
-+    active: AtomicBool,
-     /// The attached sense front-end, or null; cleared under that front-end's
-     /// stream lock, which the callback holds while it uses the front-end.
-     sub: AtomicPtr<bindings::snd_pcm_substream>,
-@@ -323,6 +327,7 @@ impl SenseRing {
-             cookie: AtomicI32::new(0),
-             done: AtomicUsize::new(0),
-             done_at: AtomicI64::new(0),
-+            active: AtomicBool::new(false),
-             sub: AtomicPtr::new(ptr::null_mut()),
-             fe_pos: AtomicUsize::new(0),
-             fe_running: AtomicBool::new(false),
-@@ -409,6 +414,7 @@ impl SenseRing {
-             }
-             self.cookie.store(cookie, Ordering::Release);
-             if let Some(f) = (*dma).device_issue_pending {
-+                self.active.store(true, Ordering::Release);
-                 f(chan);
-             }
-         }
-@@ -417,6 +423,7 @@ impl SenseRing {
- 
-     /// Stops the transfer and waits for its callback; a no-op without a channel.
-     fn stop(&self) {
-+        self.active.store(false, Ordering::Release);
-         let chan = self.chan.load(Ordering::Acquire);
-         if chan.is_null() {
-             return;
-@@ -620,6 +627,9 @@ impl SenseRing {
- unsafe extern "C" fn sense_ring_done(param: *mut c_void) {
-     // SAFETY: by the function's contract.
-     let ring = unsafe { &*param.cast::<SenseRing>() };
-+    if !ring.active.load(Ordering::Acquire) {
-+        return;
-+    }
-     let chan = ring.chan.load(Ordering::Acquire);
-     if chan.is_null() {
-         return;
-@@ -637,6 +647,9 @@ unsafe extern "C" fn sense_ring_done(param: *mut c_void) {
-             None => return,
-         }
-     };
-+    if !ring.active.load(Ordering::Acquire) {
-+        return;
-+    }
-     // SAFETY: no preconditions.
-     let now_ns = unsafe { bindings::ktime_get() };
-     let ring_bytes = ring.ring_bytes();
-From cf330a1c264ce860e3afcab87061ec8b985ce887 Mon Sep 17 00:00:00 2001
-From: Erik Bourget <erik@ebourget.net>
-Date: Tue, 24 Nov 2026 15:48:57 -0500
-Subject: [PATCH] ASoC: apple: t8152-aop-audio: constrain sense FE buffer size
-
-Require at least one SenseRing period (SENSE_RING_PERIOD_FRAMES) per
-ALSA period on the VMALLOC sense front-end, updating periods_max to
-match. With periods_min = 2, ALSA negotiation rejects buffers too small
-to fit a single ring batch (such as two 60-frame periods), preventing
-immediate XRUNs on the first callback, and covers the smallest admitted
-buffer in KUnit.
-
-Signed-off-by: Erik Bourget <erik@ebourget.net>
----
- sound/soc/apple/t8152_aop_audio.rs | 56 +++++++++++++++++++++++++-----
- 1 file changed, 48 insertions(+), 8 deletions(-)
-
-diff --git a/sound/soc/apple/t8152_aop_audio.rs b/sound/soc/apple/t8152_aop_audio.rs
-index bc95c387dc54a..5fdd6e7e917ef 100644
---- a/sound/soc/apple/t8152_aop_audio.rs
-+++ b/sound/soc/apple/t8152_aop_audio.rs
-@@ -1293,9 +1293,25 @@ unsafe fn sense_ring<'a>(
-     data.sense_ring.as_ref()
- }
- 
-+/// Hardware description for the VMALLOC sense front-end: require at least one
-+/// ring period per ALSA period so even the minimum two-period buffer holds
-+/// incoming ring batches without XRUNning on the first callback.
-+fn sense_pcm_hw(formats: u64, ring_period_bytes: usize) -> bindings::snd_pcm_hardware {
-+    let mut hw = pcm_hw();
-+    hw.info |= bindings::SNDRV_PCM_INFO_BLOCK_TRANSFER | bindings::SNDRV_PCM_INFO_BATCH;
-+    hw.formats = formats;
-+    hw.period_bytes_min = hw.period_bytes_min.max(ring_period_bytes);
-+    hw.periods_max = (hw.buffer_bytes_max / hw.period_bytes_min) as u32;
-+    hw
-+}
-+
- /// The sense front-end's buffer: plain memory the ring callback copies whole
- /// frames into.
--fn sense_open(substream: *mut bindings::snd_pcm_substream, formats: u64) -> i32 {
-+fn sense_open(
-+    substream: *mut bindings::snd_pcm_substream,
-+    formats: u64,
-+    ring_period_bytes: usize,
-+) -> i32 {
-     // SAFETY: a live substream in its open.
-     unsafe {
-         if (*substream).dma_buffer.dev.type_ == bindings::SNDRV_DMA_TYPE_UNKNOWN as i32 {
-@@ -1310,10 +1326,7 @@ fn sense_open(substream: *mut bindings::snd_pcm_substream, formats: u64) -> i32
-                 return ret;
-             }
-         }
--        let mut hw = pcm_hw();
--        hw.info |= bindings::SNDRV_PCM_INFO_BLOCK_TRANSFER | bindings::SNDRV_PCM_INFO_BATCH;
--        hw.formats = formats;
--        (*(*substream).runtime).hw = hw;
-+        (*(*substream).runtime).hw = sense_pcm_hw(formats, ring_period_bytes);
-     }
-     0
- }
-@@ -1344,7 +1357,7 @@ unsafe extern "C" fn asoc_pcm_open(
-     };
-     if fe == 2 && !playback {
-         if let Some(ring) = &data.sense_ring {
--            let ret = sense_open(substream, data.cfg.sense_formats);
-+            let ret = sense_open(substream, data.cfg.sense_formats, ring.period_bytes());
-             if ret < 0 {
-                 return ret;
-             }
-@@ -2350,8 +2363,35 @@ mod tests {
- 
-     #[test]
-     fn sense_ring_fe_space_guards_overrun() {
--        // Small legal capture buffer (two 12-frame periods) cannot fit one 120-frame ring period
--        assert!(!sense_ring_has_fe_space(24, 0, 0, SENSE_RING_PERIOD_FRAMES));
-+        // Every supported multi-amp geometry constrains ALSA negotiation so the
-+        // smallest admitted buffer (2 periods of period_bytes_min) exceeds one
-+        // 120-frame ring batch and cannot XRUN on an empty capture buffer.
-+        for cfg in [&HW_CFG_T8142, &HW_CFG_T8142_6AMP, &HW_CFG_T6050] {
-+            let frame = cfg.sense_channels as usize * 2;
-+            let ring = SenseRing::new(frame);
-+            let hw = sense_pcm_hw(cfg.sense_formats, ring.period_bytes());
-+            assert_eq!(hw.period_bytes_min, ring.period_bytes());
-+            assert!(hw.period_bytes_min <= hw.period_bytes_max);
-+            assert_eq!(hw.periods_min, 2);
-+            assert!(hw.periods_min <= hw.periods_max);
-+            let min_period_frames = hw.period_bytes_min / frame;
-+            let min_buffer_frames = hw.periods_min as usize * min_period_frames;
-+            assert_eq!(min_period_frames, SENSE_RING_PERIOD_FRAMES);
-+            assert_eq!(min_buffer_frames, 2 * SENSE_RING_PERIOD_FRAMES);
-+            assert!(sense_ring_has_fe_space(
-+                min_buffer_frames,
-+                0,
-+                0,
-+                SENSE_RING_PERIOD_FRAMES
-+            ));
-+            assert!(!sense_ring_has_fe_space(
-+                min_buffer_frames,
-+                SENSE_RING_PERIOD_FRAMES,
-+                0,
-+                SENSE_RING_PERIOD_FRAMES
-+            ));
-+        }
-+
-         // Exact full-buffer advance (e.g. 120 frames into a 120-frame buffer) wraps the
-         // modulo pointer back to the same offset, so it must trigger XRUN; strictly less fits.
-         assert!(!sense_ring_has_fe_space(120, 0, 0, 120));
-From 5f1321879f348f5c636f9b208ee816b29241b6a4 Mon Sep 17 00:00:00 2001
-From: Erik Bourget <erik@ebourget.net>
-Date: Wed, 25 Nov 2026 17:18:10 -0500
-Subject: [PATCH] ASoC: apple: t8152-aop-audio: require verified pw0 before
- rearming sense ring
-
-Do not clear spkr running state or stop SenseRing DMA when a pw0
-transition fails in spkr_stop_locked() (except on shutdown, which still
-releases DMA resources while keeping running set). On suspend, still
-stop and synchronize SenseRing DMA and record resume_run even when pw0
-fails, because snd_soc_component_suspend() discards the callback error
-and proceeds with sleep.
-
-Track pw0_verified in SpkrState, clear it before every pwrd attempt so
-an unconfirmed pwrd failure forces a fresh verified pw0 before rearming,
-have resume_with_ring() verify pw0 via ensure_pw0() when running or
-unverified before rearming SenseRing, and fail closed in both
-resume_with_ring() and start_with_ring() if pw0 still fails so neither
-prepare nor resume can arm RX on a running or unverified serializer.
-
-Add KUnit coverage in spkr_state_requires_verified_pw0_before_rearm and
-spkr_state_suspend_pw0_failure_and_resume.
-
-Signed-off-by: Erik Bourget <erik@ebourget.net>
----
- sound/soc/apple/t8152_aop_audio.rs | 566 ++++++++++++++++++++++++++---
- 1 file changed, 511 insertions(+), 55 deletions(-)
-
-diff --git a/sound/soc/apple/t8152_aop_audio.rs b/sound/soc/apple/t8152_aop_audio.rs
-index 5fdd6e7e917ef..4180507b619fb 100644
---- a/sound/soc/apple/t8152_aop_audio.rs
-+++ b/sound/soc/apple/t8152_aop_audio.rs
-@@ -239,9 +239,126 @@ impl Service {
- struct SpkrState {
-     open: bool,
-     running: bool,
-+    /// True only after `pw0 ` has been verified and before any `pwrd`
-+    /// transition attempt. `SenseRing` may only be armed while
-+    /// `!running && pw0_verified`.
-+    pw0_verified: bool,
-     resume_run: bool,
- }
- 
-+impl SpkrState {
-+    const fn new() -> Self {
-+        Self {
-+            open: false,
-+            running: false,
-+            pw0_verified: false,
-+            resume_run: false,
-+        }
-+    }
-+
-+    fn ensure_pw0(
-+        &mut self,
-+        spkr_running: &AtomicFlag,
-+        set_pw0: impl FnOnce() -> Result<()>,
-+    ) -> Result<()> {
-+        if self.running || (self.open && !self.pw0_verified) {
-+            self.pw0_verified = false;
-+            set_pw0()?;
-+            self.running = false;
-+            self.pw0_verified = true;
-+            spkr_running.store(false, Relaxed);
-+        }
-+        Ok(())
-+    }
-+
-+    fn start_with_ring(
-+        &mut self,
-+        spkr_running: &AtomicFlag,
-+        ring_stop: impl Fn(),
-+        ring_start: impl FnOnce() -> Result<()>,
-+        set_pwrd: impl FnOnce() -> Result<()>,
-+    ) -> Result<()> {
-+        if self.running || !self.pw0_verified {
-+            return Err(EIO);
-+        }
-+        ring_stop();
-+        ring_start()?;
-+        self.pw0_verified = false;
-+        if let Err(e) = set_pwrd() {
-+            ring_stop();
-+            return Err(e);
-+        }
-+        self.running = true;
-+        spkr_running.store(true, Relaxed);
-+        Ok(())
-+    }
-+
-+    fn stop(
-+        &mut self,
-+        spkr_running: &AtomicFlag,
-+        has_ring: bool,
-+        set_pw0: impl FnOnce() -> Result<()>,
-+        ring_stop: impl FnOnce(),
-+    ) -> Result<()> {
-+        self.ensure_pw0(spkr_running, set_pw0)?;
-+        if has_ring {
-+            ring_stop();
-+        }
-+        Ok(())
-+    }
-+
-+    fn prepare_with_ring(
-+        &mut self,
-+        spkr_running: &AtomicFlag,
-+        quiesce: impl FnOnce() -> Result<()>,
-+        set_pw0: impl FnOnce() -> Result<()>,
-+        ring_stop: impl Fn(),
-+        ring_start: impl FnOnce() -> Result<()>,
-+        set_pwrd: impl FnOnce() -> Result<()>,
-+    ) -> Result<()> {
-+        if self.running || !self.pw0_verified {
-+            quiesce()?;
-+            self.pw0_verified = false;
-+            set_pw0()?;
-+            self.running = false;
-+            self.pw0_verified = true;
-+            spkr_running.store(false, Relaxed);
-+        }
-+        self.start_with_ring(spkr_running, ring_stop, ring_start, set_pwrd)
-+    }
-+
-+    fn suspend(
-+        &mut self,
-+        spkr_running: &AtomicFlag,
-+        has_ring: bool,
-+        set_pw0: impl FnOnce() -> Result<()>,
-+        ring_stop: impl FnOnce(),
-+    ) -> Result<()> {
-+        let was_running = self.running;
-+        let res = self.ensure_pw0(spkr_running, set_pw0);
-+        if has_ring {
-+            ring_stop();
-+        }
-+        self.resume_run = was_running;
-+        res
-+    }
-+
-+    fn resume_with_ring(
-+        &mut self,
-+        spkr_running: &AtomicFlag,
-+        set_pw0: impl FnOnce() -> Result<()>,
-+        ring_stop: impl Fn(),
-+        ring_start: impl FnOnce() -> Result<()>,
-+        set_pwrd: impl FnOnce() -> Result<()>,
-+    ) -> Result<()> {
-+        if !mem::take(&mut self.resume_run) || !self.open {
-+            return Ok(());
-+        }
-+        self.ensure_pw0(spkr_running, set_pw0)?;
-+        self.start_with_ring(spkr_running, ring_stop, ring_start, set_pwrd)
-+    }
-+}
-+
- const SENSE_RATE: u64 = 48000;
- const NSEC_PER_SEC: u64 = 1_000_000_000;
- /// 2.5 ms periods (120 frames at 48 kHz), 32 of them: an 80 ms ring, delivered
-@@ -864,10 +981,12 @@ impl T8152AopAudio {
-     /// since boot attaches `spkr` and raises `pw0 ` so the audio fabric is up
-     /// without disturbing an already-running speaker stream.
-     fn sense_startup(&self) -> Result<()> {
--        let st = self.spkr_state.lock();
-+        let mut st = self.spkr_state.lock();
-         self.attach(&self.spkr)?;
-         if !st.running {
-+            st.pw0_verified = false;
-             self.set_power(&self.spkr, POWER_STATE_PW0)?;
-+            st.pw0_verified = true;
-         }
-         Ok(())
-     }
-@@ -875,6 +994,7 @@ impl T8152AopAudio {
-     fn spkr_startup(&self) -> Result<()> {
-         let mut st = self.spkr_state.lock();
-         self.attach(&self.spkr)?;
-+        st.pw0_verified = false;
-         self.set_power(&self.spkr, POWER_STATE_PW0)?;
-         if let Err(e) = self.mca_up() {
-             let _ = self.set_power(&self.spkr, POWER_STATE_PW0);
-@@ -882,74 +1002,73 @@ impl T8152AopAudio {
-         }
-         st.open = true;
-         st.running = false;
-+        st.pw0_verified = true;
-         st.resume_run = false;
-         self.spkr.running.store(false, Relaxed);
-         Ok(())
-     }
- 
--    /// Arms the sense ring on the stopped serializer, then raises `pwrd`.
--    fn spkr_start_with_ring(&self, st: &mut SpkrState, ring: &SenseRing) -> Result<()> {
--        ring.stop();
--        ring.start(&self.dev)?;
--        if let Err(e) = self.set_power(&self.spkr, POWER_STATE_PWRD) {
--            ring.stop();
--            return Err(e);
--        }
--        st.running = true;
--        self.spkr.running.store(true, Relaxed);
--        Ok(())
--    }
--
-     /// Speaker prepare: when a sense ring is in use, every playback prepare
-     /// starts a fresh serializer with the ring armed first so offset 0 is slot
--    /// 0 of a frame. If the serializer was still running (re-prepare after an
--    /// underrun or resume), `quiesce` mutes the amps before stopping the clock.
-+    /// 0 of a frame. If the serializer was still running or its `pw0 ` state is
-+    /// unconfirmed (re-prepare after an underrun, failed stop, or resume),
-+    /// `quiesce` mutes the amps before stopping the clock.
-     fn spkr_prepare(&self, quiesce: impl FnOnce() -> Result<()>) -> Result<()> {
-         let mut st = self.spkr_state.lock();
-         let Some(ring) = &self.sense_ring else {
-             if !st.running {
-+                st.pw0_verified = false;
-                 self.set_power(&self.spkr, POWER_STATE_PWRD)?;
-                 st.running = true;
-                 self.spkr.running.store(true, Relaxed);
-             }
-             return Ok(());
-         };
--        if st.running {
--            quiesce()?;
--            self.set_power(&self.spkr, POWER_STATE_PW0)?;
--            st.running = false;
--            self.spkr.running.store(false, Relaxed);
-+        st.prepare_with_ring(
-+            &self.spkr.running,
-+            quiesce,
-+            || self.set_power(&self.spkr, POWER_STATE_PW0),
-+            || ring.stop(),
-+            || ring.start(&self.dev),
-+            || self.set_power(&self.spkr, POWER_STATE_PWRD),
-+        )
-+    }
-+
-+    fn spkr_pw0(&self) -> Result<()> {
-+        if let Err(e) = self.set_power(&self.spkr, POWER_STATE_PW0) {
-+            dev_err!(self.dev, "spkr: pw0 failed: {:?}\n", e);
-+            return Err(e);
-         }
--        self.spkr_start_with_ring(&mut st, ring)
-+        Ok(())
-     }
- 
--    fn spkr_stop_locked(&self, st: &mut SpkrState) {
--        if st.running {
--            if let Err(e) = self.set_power(&self.spkr, POWER_STATE_PW0) {
--                dev_err!(self.dev, "spkr: pw0 failed: {:?}\n", e);
--            }
--            st.running = false;
--            self.spkr.running.store(false, Relaxed);
--        }
--        if let Some(ring) = &self.sense_ring {
--            ring.stop();
--        }
-+    fn spkr_stop_locked(&self, st: &mut SpkrState) -> Result<()> {
-+        st.stop(
-+            &self.spkr.running,
-+            self.sense_ring.is_some(),
-+            || self.spkr_pw0(),
-+            || {
-+                if let Some(ring) = &self.sense_ring {
-+                    ring.stop();
-+                }
-+            },
-+        )
-     }
- 
--    fn spkr_hw_free(&self) {
-+    fn spkr_hw_free(&self) -> Result<()> {
-         if self.sense_ring.is_none() {
--            return;
-+            return Ok(());
-         }
-         let mut st = self.spkr_state.lock();
--        self.spkr_stop_locked(&mut st);
-+        self.spkr_stop_locked(&mut st)
-     }
- 
-     fn spkr_shutdown(&self) {
-         {
-             let mut st = self.spkr_state.lock();
-+            let _ = self.spkr_stop_locked(&mut st);
-             st.open = false;
-             st.resume_run = false;
--            self.spkr_stop_locked(&mut st);
-             // Release the ring and its ADMAC channel while the fabric is still
-             // powered (`pw0 `) and before the MCA leaves power down.
-             if let Some(ring) = &self.sense_ring {
-@@ -959,13 +1078,12 @@ impl T8152AopAudio {
-         self.mca_down();
-     }
- 
--    fn spkr_suspend(&self) {
--        if self.sense_ring.is_none() {
--            return;
--        }
-+    fn spkr_suspend(&self) -> Result<()> {
-+        let Some(ring) = &self.sense_ring else {
-+            return Ok(());
-+        };
-         let mut st = self.spkr_state.lock();
--        st.resume_run = st.running;
--        self.spkr_stop_locked(&mut st);
-+        st.suspend(&self.spkr.running, true, || self.spkr_pw0(), || ring.stop())
-     }
- 
-     fn spkr_resume(&self) -> Result<()> {
-@@ -973,10 +1091,13 @@ impl T8152AopAudio {
-             return Ok(());
-         };
-         let mut st = self.spkr_state.lock();
--        if !mem::take(&mut st.resume_run) || !st.open {
--            return Ok(());
--        }
--        self.spkr_start_with_ring(&mut st, ring)
-+        st.resume_with_ring(
-+            &self.spkr.running,
-+            || self.spkr_pw0(),
-+            || ring.stop(),
-+            || ring.start(&self.dev),
-+            || self.set_power(&self.spkr, POWER_STATE_PWRD),
-+        )
-     }
- 
-     /// `pwrd`: the firmware starts the serializer clocks and the stream.
-@@ -1684,7 +1805,9 @@ unsafe extern "C" fn be_hw_free(
-     // SAFETY: by the caller's contract.
-     if let Some((data, svc)) = unsafe { be_service(dai, substream) } {
-         if ptr::eq(svc, &data.spkr) {
--            data.spkr_hw_free();
-+            if let Err(e) = data.spkr_hw_free() {
-+                return e.to_errno();
-+            }
-         }
-     }
-     0
-@@ -1712,8 +1835,10 @@ unsafe extern "C" fn be_shutdown(
- /// Called by ASoC on this driver's registered component.
- unsafe extern "C" fn asoc_suspend(component: *mut bindings::snd_soc_component) -> i32 {
-     // SAFETY: by the caller's contract.
--    unsafe { component_data(component) }.spkr_suspend();
--    0
-+    match unsafe { component_data(component) }.spkr_suspend() {
-+        Ok(()) => 0,
-+        Err(e) => e.to_errno(),
-+    }
- }
- 
- /// # Safety
-@@ -2241,11 +2366,7 @@ impl platform::Driver for T8152AopAudioDriver {
-                 cout: Service::new(from_fourcc(b"cout"), "cout", true),
-                 cin: Service::new(from_fourcc(b"cin "), "cin", true),
-                 spkr: Service::new(from_fourcc(b"spkr"), "spkr", false),
--                spkr_state <- new_mutex!(SpkrState {
--                    open: false,
--                    running: false,
--                    resume_run: false,
--                }),
-+                spkr_state <- new_mutex!(SpkrState::new()),
-                 sense_ring,
-                 mca,
-                 cfg,
-@@ -2404,4 +2525,339 @@ mod tests {
-         // Overflow in unread + pending + incoming fails closed
-         assert!(!sense_ring_has_fe_space(1024, usize::MAX, 0, 1));
-     }
-+
-+    #[test]
-+    fn spkr_state_requires_verified_pw0_before_rearm() {
-+        use core::cell::Cell;
-+
-+        let spkr_running = AtomicFlag::new(false);
-+        let ring_starts = Cell::new(0u32);
-+        let ring_stops = Cell::new(0u32);
-+        let pw0_calls = Cell::new(0u32);
-+        let quiesce_calls = Cell::new(0u32);
-+
-+        let mut st = SpkrState {
-+            open: true,
-+            running: false,
-+            pw0_verified: true,
-+            resume_run: false,
-+        };
-+
-+        // Initial prepare arms ring and enters running (`pw0_verified` clears).
-+        assert!(st
-+            .prepare_with_ring(
-+                &spkr_running,
-+                || {
-+                    quiesce_calls.set(quiesce_calls.get() + 1);
-+                    Ok(())
-+                },
-+                || {
-+                    pw0_calls.set(pw0_calls.get() + 1);
-+                    Ok(())
-+                },
-+                || ring_stops.set(ring_stops.get() + 1),
-+                || {
-+                    ring_starts.set(ring_starts.get() + 1);
-+                    Ok(())
-+                },
-+                || Ok(()),
-+            )
-+            .is_ok());
-+        assert!(st.running);
-+        assert!(!st.pw0_verified);
-+        assert!(spkr_running.load(Relaxed));
-+        assert_eq!(ring_starts.get(), 1);
-+        assert_eq!(pw0_calls.get(), 0);
-+
-+        // If AOP rejects `pw0 ` on stop (`hw_free` / `suspend`), running stays
-+        // true, `pw0_verified` stays false, and DMA is not stopped.
-+        let stops_before = ring_stops.get();
-+        assert_eq!(
-+            st.stop(
-+                &spkr_running,
-+                true,
-+                || Err(EIO),
-+                || ring_stops.set(ring_stops.get() + 1),
-+            ),
-+            Err(EIO)
-+        );
-+        assert!(st.running);
-+        assert!(!st.pw0_verified);
-+        assert!(spkr_running.load(Relaxed));
-+        assert_eq!(ring_stops.get(), stops_before);
-+
-+        // Next prepare fails closed if `pw0 ` still fails, without rearming RX.
-+        assert_eq!(
-+            st.prepare_with_ring(
-+                &spkr_running,
-+                || {
-+                    quiesce_calls.set(quiesce_calls.get() + 1);
-+                    Ok(())
-+                },
-+                || Err(EIO),
-+                || ring_stops.set(ring_stops.get() + 1),
-+                || {
-+                    ring_starts.set(ring_starts.get() + 1);
-+                    Ok(())
-+                },
-+                || Ok(()),
-+            ),
-+            Err(EIO)
-+        );
-+        assert_eq!(quiesce_calls.get(), 1);
-+        assert_eq!(ring_starts.get(), 1);
-+        assert!(st.running);
-+
-+        // Even if `resume_run` were set while `pw0 ` is unverified and `pw0 `
-+        // still fails on resume, resume fails closed without arming RX.
-+        st.resume_run = true;
-+        assert_eq!(
-+            st.resume_with_ring(
-+                &spkr_running,
-+                || Err(EIO),
-+                || ring_stops.set(ring_stops.get() + 1),
-+                || {
-+                    ring_starts.set(ring_starts.get() + 1);
-+                    Ok(())
-+                },
-+                || Ok(()),
-+            ),
-+            Err(EIO)
-+        );
-+        assert_eq!(ring_starts.get(), 1);
-+
-+        // Once `pw0 ` succeeds, prepare verifies it and rearms the ring cleanly.
-+        assert!(st
-+            .prepare_with_ring(
-+                &spkr_running,
-+                || {
-+                    quiesce_calls.set(quiesce_calls.get() + 1);
-+                    Ok(())
-+                },
-+                || {
-+                    pw0_calls.set(pw0_calls.get() + 1);
-+                    Ok(())
-+                },
-+                || ring_stops.set(ring_stops.get() + 1),
-+                || {
-+                    ring_starts.set(ring_starts.get() + 1);
-+                    Ok(())
-+                },
-+                || Ok(()),
-+            )
-+            .is_ok());
-+        assert_eq!(pw0_calls.get(), 1);
-+        assert_eq!(ring_starts.get(), 2);
-+        assert!(st.running);
-+
-+        // Suspend with failed `pw0 ` stops RX and records restart intent so
-+        // resume must verify `pw0 ` before rearming.
-+        let stops_before = ring_stops.get();
-+        assert_eq!(
-+            st.suspend(
-+                &spkr_running,
-+                true,
-+                || Err(EIO),
-+                || ring_stops.set(ring_stops.get() + 1),
-+            ),
-+            Err(EIO)
-+        );
-+        assert_eq!(ring_stops.get(), stops_before + 1);
-+        assert!(st.resume_run);
-+        assert!(st.running);
-+        assert!(!st.pw0_verified);
-+
-+        // Suspend with verified `pw0 ` stops DMA, then resume restarts cleanly
-+        // without an extra `pw0 ` call.
-+        assert!(st
-+            .suspend(
-+                &spkr_running,
-+                true,
-+                || Ok(()),
-+                || ring_stops.set(ring_stops.get() + 1),
-+            )
-+            .is_ok());
-+        assert!(!st.running);
-+        assert!(st.pw0_verified);
-+        assert!(st.resume_run);
-+        assert!(st
-+            .resume_with_ring(
-+                &spkr_running,
-+                || {
-+                    pw0_calls.set(pw0_calls.get() + 1);
-+                    Ok(())
-+                },
-+                || ring_stops.set(ring_stops.get() + 1),
-+                || {
-+                    ring_starts.set(ring_starts.get() + 1);
-+                    Ok(())
-+                },
-+                || Ok(()),
-+            )
-+            .is_ok());
-+        assert_eq!(pw0_calls.get(), 1);
-+        assert_eq!(ring_starts.get(), 3);
-+        assert!(st.running);
-+
-+        // An unconfirmed `pwrd` transition clears `pw0_verified` so the next
-+        // prepare re-verifies `pw0 ` before arming RX again.
-+        assert!(st
-+            .stop(
-+                &spkr_running,
-+                true,
-+                || Ok(()),
-+                || ring_stops.set(ring_stops.get() + 1),
-+            )
-+            .is_ok());
-+        assert_eq!(
-+            st.prepare_with_ring(
-+                &spkr_running,
-+                || Ok(()),
-+                || Ok(()),
-+                || ring_stops.set(ring_stops.get() + 1),
-+                || {
-+                    ring_starts.set(ring_starts.get() + 1);
-+                    Ok(())
-+                },
-+                || Err(EIO),
-+            ),
-+            Err(EIO)
-+        );
-+        assert!(!st.running);
-+        assert!(!st.pw0_verified);
-+        assert_eq!(ring_starts.get(), 4);
-+        assert!(st
-+            .prepare_with_ring(
-+                &spkr_running,
-+                || {
-+                    quiesce_calls.set(quiesce_calls.get() + 1);
-+                    Ok(())
-+                },
-+                || {
-+                    pw0_calls.set(pw0_calls.get() + 1);
-+                    Ok(())
-+                },
-+                || ring_stops.set(ring_stops.get() + 1),
-+                || {
-+                    ring_starts.set(ring_starts.get() + 1);
-+                    Ok(())
-+                },
-+                || Ok(()),
-+            )
-+            .is_ok());
-+        assert_eq!(pw0_calls.get(), 2);
-+        assert_eq!(ring_starts.get(), 5);
-+    }
-+
-+    #[test]
-+    fn spkr_state_suspend_pw0_failure_and_resume() {
-+        use core::cell::Cell;
-+
-+        let spkr_running = AtomicFlag::new(true);
-+        let ring_stops = Cell::new(0u32);
-+        let ring_starts = Cell::new(0u32);
-+        let pw0_calls = Cell::new(0u32);
-+        let pwrd_calls = Cell::new(0u32);
-+
-+        let mut st = SpkrState {
-+            open: true,
-+            running: true,
-+            pw0_verified: false,
-+            resume_run: false,
-+        };
-+
-+        // Failed `pw0 ` during suspend still stops/synchronizes RX and records
-+        // restart intent so resume verifies `pw0 ` before rearming.
-+        assert_eq!(
-+            st.suspend(
-+                &spkr_running,
-+                true,
-+                || {
-+                    pw0_calls.set(pw0_calls.get() + 1);
-+                    Err(EIO)
-+                },
-+                || ring_stops.set(ring_stops.get() + 1),
-+            ),
-+            Err(EIO)
-+        );
-+        assert_eq!(pw0_calls.get(), 1);
-+        assert_eq!(ring_stops.get(), 1);
-+        assert!(st.running);
-+        assert!(!st.pw0_verified);
-+        assert!(st.resume_run);
-+        assert!(spkr_running.load(Relaxed));
-+
-+        // Resume fails closed without rearming RX if retry `pw0 ` still fails.
-+        assert_eq!(
-+            st.resume_with_ring(
-+                &spkr_running,
-+                || {
-+                    pw0_calls.set(pw0_calls.get() + 1);
-+                    Err(EIO)
-+                },
-+                || ring_stops.set(ring_stops.get() + 1),
-+                || {
-+                    ring_starts.set(ring_starts.get() + 1);
-+                    Ok(())
-+                },
-+                || {
-+                    pwrd_calls.set(pwrd_calls.get() + 1);
-+                    Ok(())
-+                },
-+            ),
-+            Err(EIO)
-+        );
-+        assert_eq!(pw0_calls.get(), 2);
-+        assert_eq!(ring_starts.get(), 0);
-+        assert_eq!(pwrd_calls.get(), 0);
-+        assert!(st.running);
-+        assert!(!st.pw0_verified);
-+        assert!(!st.resume_run);
-+        assert!(spkr_running.load(Relaxed));
-+
-+        // Another suspend with `pw0 ` failing still stops RX and records intent;
-+        // when retry `pw0 ` succeeds on resume, RX is cleanly rearmed before `pwrd`.
-+        assert_eq!(
-+            st.suspend(
-+                &spkr_running,
-+                true,
-+                || {
-+                    pw0_calls.set(pw0_calls.get() + 1);
-+                    Err(EIO)
-+                },
-+                || ring_stops.set(ring_stops.get() + 1),
-+            ),
-+            Err(EIO)
-+        );
-+        assert_eq!(pw0_calls.get(), 3);
-+        assert_eq!(ring_stops.get(), 2);
-+        assert!(st.resume_run);
-+
-+        assert!(st
-+            .resume_with_ring(
-+                &spkr_running,
-+                || {
-+                    pw0_calls.set(pw0_calls.get() + 1);
-+                    Ok(())
-+                },
-+                || ring_stops.set(ring_stops.get() + 1),
-+                || {
-+                    ring_starts.set(ring_starts.get() + 1);
-+                    Ok(())
-+                },
-+                || {
-+                    pwrd_calls.set(pwrd_calls.get() + 1);
-+                    Ok(())
-+                },
-+            )
-+            .is_ok());
-+        assert_eq!(pw0_calls.get(), 4);
-+        assert_eq!(ring_stops.get(), 3);
-+        assert_eq!(ring_starts.get(), 1);
-+        assert_eq!(pwrd_calls.get(), 1);
-+        assert!(st.running);
-+        assert!(!st.pw0_verified);
-+        assert!(!st.resume_run);
-+        assert!(spkr_running.load(Relaxed));
-+    }
- }
-From 6b1de1ab3dce3bc9e7f3ad8bdadcece8fbde0adb Mon Sep 17 00:00:00 2001
+From 0177be40d902b98679a4fd7331f17e1dfdb85c0d Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
 Date: Sat, 28 Nov 2026 17:46:40 -0500
-Subject: [PATCH] arm64: dts: apple: t6050-j714s: give the left-front port its
- LSTX pin back
+Subject: [PATCH 17/17] arm64: dts: apple: t6050-j714s: give the left-front
+ port its LSTX pin back
 
 t6050-j714s-hdmi.dtsi reserves AOP pins 15 to 80, which covers pin 79,
 the LSTX line t6050-j714s-left-usb4.dtsi frees for acio1, so the router
@@ -5454,10 +3081,10 @@ Signed-off-by: TripleU <182648541+TripleU613@users.noreply.github.com>
  1 file changed, 10 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714s.dts b/arch/arm64/boot/dts/apple/t6050-j714s.dts
-index 66e833f..9c2394d 100644
+index 6bce00b21b84..33588c32b5d1 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714s.dts
-@@ -1137,3 +1137,13 @@
+@@ -842,3 +842,13 @@ &dcp {
  &isp0 {
  	apple,camera-indicator = <&dcp>;
  };

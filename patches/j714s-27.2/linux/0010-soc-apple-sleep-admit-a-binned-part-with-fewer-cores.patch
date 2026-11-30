@@ -1,30 +1,37 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 4fff45edbf0106af308cdbb881e0df3c03cc6dbc Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
-Date: Fri, 27 Nov 2026 14:30:00 -0500
-Subject: [PATCH 12/12] soc: apple: sleep: admit a binned part with fewer cores
+Date: Fri, 27 Nov 2026 14:27:05 -0500
+Subject: [PATCH 10/17] soc: apple: sleep: admit a binned part with fewer cores
  than the profile's machine
 
-The J714s profile was measured on the 18-core M5 Pro. The 15-core M5 Pro
-J714s has the same boot MPIDR and three clusters of five cores, and the
-CPU inventory check refused it ("unsupported CPU inventory").
+The J714s profile in sleep-t6050.h was measured on the 18-core M5 Pro
+(cpu_count = 18). The 15-core M5 Pro J714s has the same boot MPIDR
+(0x40000) and three clusters of five cores, and the inventory check
+refused it with "unsupported CPU inventory", so the driver did not
+probe there.
 
 Take the inventory from the DT's CPU nodes, every one of which the boot
 loader started: refuse more than the profile's count, and refuse a
 possible or present mask that differs from the DT (nr_cpus or NR_CPUS
 clipping, or a secondary whose spin-table prepare failed, would leave
 started cores out of the sleep). The loop that follows still checks
-every core. On a part with fewer cores, deep sleep is off and s2idle
-stays the default: there a deep-sleep wake has been seen to leave the SD
-reader and the PMP down. apple_sleep.deep=1 offers it by name
-(aurora-silicon/linux #3419, as revised for erikwb's review).
+every core's cluster, core number, MPIDR and CPU-start bit.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+On a part with fewer cores, deep sleep is off and s2idle stays the
+default: on the 15-core J714s a deep-sleep wake has been seen to leave
+the SD reader inaccessible and the PMP down, capping the CPUs until a
+reboot. apple_sleep.deep=1 offers it by name, as on an untested SoC.
+
+Signed-off-by: TripleU <182648541+TripleU613@users.noreply.github.com>
 ---
+ drivers/soc/apple/sleep.c | 48 ++++++++++++++++++++++++++++++++-------
+ 1 file changed, 40 insertions(+), 8 deletions(-)
+
 diff --git a/drivers/soc/apple/sleep.c b/drivers/soc/apple/sleep.c
-index 7a3bab5dc5bf..43da056bc894 100644
+index 611fe3de6e1e..4e6f3a86d8cb 100644
 --- a/drivers/soc/apple/sleep.c
 +++ b/drivers/soc/apple/sleep.c
-@@ -850,6 +850,8 @@ struct apple_sleep_soc {
+@@ -856,6 +856,8 @@ struct apple_sleep_soc {
  struct apple_sleep {
  	struct device *dev;
  	const struct apple_sleep_soc *soc;
@@ -33,7 +40,7 @@ index 7a3bab5dc5bf..43da056bc894 100644
  	struct apple_sleep_region_state *region;
  	void __iomem *ps;
  	void __iomem *pwrgate;
-@@ -1177,12 +1179,13 @@ static bool apple_sleep_coproc_ready_node(const struct device_node *np)
+@@ -1181,12 +1183,13 @@ static bool apple_sleep_coproc_ready_node(const struct device_node *np)
  }
  
  /*
@@ -50,9 +57,9 @@ index 7a3bab5dc5bf..43da056bc894 100644
  static bool sleep_untested_commit;
  module_param_named(untested_commit, sleep_untested_commit, bool, 0644);
  MODULE_PARM_DESC(untested_commit,
-@@ -2218,10 +2221,26 @@ static int apple_sleep_validate_cpu_topology(struct apple_sleep *s)
- 		    soc->cpu_cores_per_cluster > 32)
+@@ -2235,10 +2238,26 @@ static int apple_sleep_validate_cpu_topology(struct apple_sleep *s)
  		return dev_err_probe(s->dev, -EINVAL, "invalid CPU-start geometry\n");
+ 	}
  
 -	/* The node's compatible chose the profile: its machine is where it was measured */
 -	if (soc->machine && (cpu_logical_map(0) != soc->boot_mpidr ||
@@ -81,7 +88,7 @@ index 7a3bab5dc5bf..43da056bc894 100644
  
  	index = of_property_match_string(np, "reg-names", "cpu-start");
  	if (index < 0)
-@@ -7386,7 +7405,8 @@ static int apple_sleep_valid(suspend_state_t state)
+@@ -7417,7 +7436,8 @@ static int apple_sleep_valid(suspend_state_t state)
  {
  	if (state != PM_SUSPEND_MEM)
  		return 0;
@@ -91,7 +98,7 @@ index 7a3bab5dc5bf..43da056bc894 100644
  }
  
  static const struct platform_suspend_ops apple_sleep_ops = {
-@@ -8407,6 +8427,18 @@ static int apple_sleep_probe(struct platform_device *pdev)
+@@ -8439,6 +8459,18 @@ static int apple_sleep_probe(struct platform_device *pdev)
  	apple_sleep = s;
  	/* Deep becomes the default sleep state, unless mem_sleep_default= chose another. */
  	suspend_set_ops(s->soc->early_context ? &apple_sleep_early_ops : &apple_sleep_ops);
@@ -111,4 +118,5 @@ index 7a3bab5dc5bf..43da056bc894 100644
  	if (s->soc->untested) {
  		if (mem_sleep_current == PM_SUSPEND_MEM)
 -- 
-2.47.0
+2.56.1
+

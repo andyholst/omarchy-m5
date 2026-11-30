@@ -1,7 +1,7 @@
-From 1afc4cec05cc2845d311dc361f47ec686772d7cb Mon Sep 17 00:00:00 2001
+From 6e8a02949b81c2d602ed4bfcb75da7a6dce196a5 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 01:48:59 +0100
-Subject: [PATCH 17/19] arm64: dts: apple: t6050-j714c: jack, microphones and
+Subject: [PATCH 15/17] arm64: dts: apple: t6050-j714c: jack, microphones and
  AOP; speakers held off
 
 The J714c's AOP with its audio service, the microphone array, the CS42L84
@@ -28,10 +28,10 @@ Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.c
  1 file changed, 85 insertions(+), 5 deletions(-)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714c.dts b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-index ffaeb6a63..c3eddb118 100644
+index f3702f599073..fd4dfbab0090 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714c.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-@@ -147,8 +147,9 @@ &usb_drd3_dart_1 {
+@@ -151,8 +151,9 @@ &usb_drd3_dart_1 {
   * 0 left woofer 1, 1 right woofer 1, 2 left woofer 2, 3 right woofer 2, 4 left tweeter,
   * 5 right tweeter.
   *
@@ -43,7 +43,7 @@ index ffaeb6a63..c3eddb118 100644
   */
  / {
  	speaker_sdz: regulator-sn012776-sdz {
-@@ -199,17 +200,32 @@ speaker_left_tweet: codec@3a {
+@@ -203,17 +204,32 @@ speaker_left_tweet: codec@3a {
  	};
  };
  
@@ -79,7 +79,7 @@ index ffaeb6a63..c3eddb118 100644
  };
  
  /*
-@@ -604,3 +620,67 @@ &clpc {
+@@ -591,3 +607,67 @@ &clpc {
   * The node has no operating points of its own. The 14.2-inch panel is the J714s's.
   */
  #include "t6050-j714s-gpu-panel.dtsi"
@@ -148,5 +148,5 @@ index ffaeb6a63..c3eddb118 100644
 +	dma-names = "cout", "cin", "hpai";
 +};
 -- 
-2.56.0
+2.56.1
 

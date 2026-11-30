@@ -1,7 +1,7 @@
-From fa27aaae0ebf3b327e4f7fd2614198c4209226ec Mon Sep 17 00:00:00 2001
+From 709f3c7cf113aac85928ff9c41b6582558cfcf38 Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
 Date: Tue, 24 Nov 2026 14:34:19 -0500
-Subject: [PATCH 04/11] media: apple: ave: T6050: admit the macOS 27.2 (26B123)
+Subject: [PATCH 03/17] media: apple: ave: T6050: admit the macOS 27.2 (26B123)
  encoder firmware, probe only
 
 The AVE half of omarchy-m5 v272 0015, ported onto aurora-silicon/linux
@@ -13,22 +13,45 @@ apple_ave.ave_t6050_27_2_layout=1, which tries 26A428s layout as the
 27.3 beta and the T8142 27.2 build use.
 
 Signed-off-by: TripleU <182648541+TripleU613@users.noreply.github.com>
+[r28 port: rebased beside upstream df3607c3ac9d (T6050 26B8125, CRC 1e27a926, a different build); ave-abi-test build_count 3 -> 4 for the added entry]
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- drivers/media/platform/apple/ave/ave-drv.c    |  6 ++++++
- drivers/media/platform/apple/ave/ave-fw.c     |  1 +
- drivers/media/platform/apple/ave/ave-layout.c | 12 ++++++++++++
- drivers/media/platform/apple/ave/ave.h        |  6 ++++++
- 4 files changed, 25 insertions(+)
+ drivers/media/platform/apple/ave/ave-abi-test.c |  4 +++-
+ drivers/media/platform/apple/ave/ave-drv.c      |  6 ++++++
+ drivers/media/platform/apple/ave/ave-fw.c       |  1 +
+ drivers/media/platform/apple/ave/ave-layout.c   | 12 ++++++++++++
+ drivers/media/platform/apple/ave/ave.h          |  6 ++++++
+ 5 files changed, 28 insertions(+), 1 deletion(-)
 
+diff --git a/drivers/media/platform/apple/ave/ave-abi-test.c b/drivers/media/platform/apple/ave/ave-abi-test.c
+index 296f6cba2572..e00dcf7957d2 100644
+--- a/drivers/media/platform/apple/ave/ave-abi-test.c
++++ b/drivers/media/platform/apple/ave/ave-abi-test.c
+@@ -1923,13 +1923,15 @@ static void ave_t6041_text_boot_word(struct kunit *test)
+ 	 * The M5 Pro/Max 26A428 build: the same word, which differs per boot on
+ 	 * the J775D. The 26C5035 build has none set: its CRC matches as it is.
+ 	 */
+-	KUNIT_ASSERT_EQ(test, ave_t6050.build_count, 3U);
++	KUNIT_ASSERT_EQ(test, ave_t6050.build_count, 4U);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[0].text_boot_word, off);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[0].text_crc, AVE_FW_TEXT_CRC_T6050_26A428);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[1].text_boot_word, 0U);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[1].text_crc, AVE_FW_TEXT_CRC_T6050_26C5035);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[2].text_boot_word, 0U);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[2].text_crc, AVE_FW_TEXT_CRC_T6050_26B8125);
++	KUNIT_EXPECT_EQ(test, ave_t6050.builds[3].text_boot_word, 0U);
++	KUNIT_EXPECT_EQ(test, ave_t6050.builds[3].text_crc, AVE_FW_TEXT_CRC_T6050_26B123);
+ 	KUNIT_EXPECT_EQ(test, ave_t6050.text_link_cell, 0U);
+ 	for (u32 i = 0; i < size; i++)
+ 		text[i] = i * 7 + 3;
 diff --git a/drivers/media/platform/apple/ave/ave-drv.c b/drivers/media/platform/apple/ave/ave-drv.c
-index bd3568d34dea..fd8b1ed76428 100644
+index c0f6dd664f0d..055c06b9615d 100644
 --- a/drivers/media/platform/apple/ave/ave-drv.c
 +++ b/drivers/media/platform/apple/ave/ave-drv.c
-@@ -229,6 +229,12 @@ static const struct ave_fw_build ave_t6050_builds[] = {
- 	 * layout (ave_layout_for_crc()).
- 	 */
+@@ -301,6 +301,12 @@ static const struct ave_fw_build ave_t6050_builds[] = {
  	{ "26C5035", 0x158000, 0x134000, AVE_FW_TEXT_CRC_T6050_26C5035 },
+ 	/* macOS 27.2: 26A428's command layout, as the 27.2 build of the M5 (T8142). */
+ 	{ "26B8125", 0x158000, 0x134000, AVE_FW_TEXT_CRC_T6050_26B8125 },
 +	/*
 +	 * macOS 27.2 (26B123): 27.3's segment sizes (the IPSW's AppleAVE2FW_H17D), its own TEXT
 +	 * CRC. Its command layout is not qualified: probe only unless
@@ -39,11 +62,11 @@ index bd3568d34dea..fd8b1ed76428 100644
  
  const struct ave_variant ave_t6050 = {
 diff --git a/drivers/media/platform/apple/ave/ave-fw.c b/drivers/media/platform/apple/ave/ave-fw.c
-index 952267204071..c7ecb2645f0e 100644
+index 7d10df6e0f09..f7529f60e1ff 100644
 --- a/drivers/media/platform/apple/ave/ave-fw.c
 +++ b/drivers/media/platform/apple/ave/ave-fw.c
-@@ -47,6 +47,7 @@ static const u32 ave_known_text_crc[] = {
- 	AVE_FW_TEXT_CRC_T8112_26B123, /* encoder firmware macOS 27.2 26B123 / T8112 */
+@@ -50,6 +50,7 @@ static const u32 ave_known_text_crc[] = {
+ 	AVE_FW_TEXT_CRC_T8103_26B123, /* encoder firmware 9013.55.1, macOS 27.2 / T8103 */
  	AVE_FW_TEXT_CRC_T8132_26B123, /* encoder firmware macOS 27.2 26B123 / T8132 */
  	AVE_FW_TEXT_CRC_T8142_26B123, /* encoder firmware 9013.55.1, macOS 27.2 26B123 / T8142 */
 +	AVE_FW_TEXT_CRC_T6050_26B123, /* encoder firmware macOS 27.2 26B123 / T6050 */
@@ -51,7 +74,7 @@ index 952267204071..c7ecb2645f0e 100644
  	0x25bfd039, /* encoder firmware 6070.11.1 / T8112 */
  };
 diff --git a/drivers/media/platform/apple/ave/ave-layout.c b/drivers/media/platform/apple/ave/ave-layout.c
-index b05103511532..3f57419e6ad6 100644
+index 17bd3579dd17..cadffb1030e5 100644
 --- a/drivers/media/platform/apple/ave/ave-layout.c
 +++ b/drivers/media/platform/apple/ave/ave-layout.c
 @@ -981,6 +981,11 @@ const struct ave_fw_layout ave_layout_6070_11_1 = {
@@ -66,9 +89,9 @@ index b05103511532..3f57419e6ad6 100644
  const struct ave_fw_layout *ave_layout_for_crc(u32 crc)
  {
  	/*
-@@ -1006,6 +1011,13 @@ const struct ave_fw_layout *ave_layout_for_crc(u32 crc)
- 	 */
- 	if (crc == AVE_FW_TEXT_CRC_T6050_26C5035)
+@@ -1007,6 +1012,13 @@ const struct ave_fw_layout *ave_layout_for_crc(u32 crc)
+ 	if (crc == AVE_FW_TEXT_CRC_T6050_26C5035 ||
+ 	    crc == AVE_FW_TEXT_CRC_T6050_26B8125)
  		return &ave_layout_26a428;
 +	/*
 +	 * The T6050's macOS 27.2 build sits between 27.0 and 27.3, which both speak
@@ -78,15 +101,15 @@ index b05103511532..3f57419e6ad6 100644
 +	if (crc == AVE_FW_TEXT_CRC_T6050_26B123 && ave_t6050_27_2_layout)
 +		return &ave_layout_26a428;
  	if (crc == AVE_FW_TEXT_CRC_T8132_26B123 ||
+ 	    crc == AVE_FW_TEXT_CRC_T6041_26B123 ||
  	    crc == AVE_FW_TEXT_CRC_T8122_26B123 ||
- 	    crc == AVE_FW_TEXT_CRC_T8112_26B123)
 diff --git a/drivers/media/platform/apple/ave/ave.h b/drivers/media/platform/apple/ave/ave.h
-index 331c86638139..e3007e2c874f 100644
+index 98a378a360d7..dc84c07015f0 100644
 --- a/drivers/media/platform/apple/ave/ave.h
 +++ b/drivers/media/platform/apple/ave/ave.h
-@@ -176,6 +176,12 @@ enum ave_opcode {
+@@ -189,6 +189,12 @@ enum ave_opcode {
   */
- #define AVE_FW_TEXT_CRC_T6041_25G83 0x9a080cad
+ #define AVE_FW_TEXT_CRC_T6041_26B123 0x05baded1
  #define AVE_FW_TEXT_CRC_T6050_26A428 0x87279429
 +/*
 + * macOS 27.2 (26B123) / T6050: TEXT 0x158000, DATA 0x134000. From the IPSW's
@@ -96,7 +119,7 @@ index 331c86638139..e3007e2c874f 100644
 +#define AVE_FW_TEXT_CRC_T6050_26B123 0xd33ed3b4
  /* macOS 27.3 beta 1 (26C5035r) / T6050: TEXT 0x158000, DATA 0x134000. */
  #define AVE_FW_TEXT_CRC_T6050_26C5035 0xc25b4ddb
- /* The M5 (T8142) build of the same 26A428 firmware (encoder firmware 9013.45.1). */
+ /*
 -- 
 2.56.1
 

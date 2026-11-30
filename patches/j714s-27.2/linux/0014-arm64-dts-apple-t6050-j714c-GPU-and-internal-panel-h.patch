@@ -1,7 +1,7 @@
-From f3f75caaf2e2a9db8ccee5e62effba2f554deec3 Mon Sep 17 00:00:00 2001
+From a2ba3e6a44e5bf7f0f07120f105d6044aa833488 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 00:57:01 +0100
-Subject: [PATCH 16/19] arm64: dts: apple: t6050-j714c: GPU and internal panel
+Subject: [PATCH 14/17] arm64: dts: apple: t6050-j714c: GPU and internal panel
  hand-off
 
 The J714c had only the generic peripherals GPU node ("apple,agx-t6050",
@@ -22,10 +22,10 @@ Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.c
  1 file changed, 8 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j714c.dts b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-index 8b48a9ae2..ffaeb6a63 100644
+index 25fac11f9eb8..f3702f599073 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j714c.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j714c.dts
-@@ -596,3 +596,11 @@ mesa: fingerprint@0 {
+@@ -583,3 +583,11 @@ mesa: fingerprint@0 {
  &clpc {
  	apple,high-power-mode;
  };
@@ -38,5 +38,5 @@ index 8b48a9ae2..ffaeb6a63 100644
 + */
 +#include "t6050-j714s-gpu-panel.dtsi"
 -- 
-2.56.0
+2.56.1
 
