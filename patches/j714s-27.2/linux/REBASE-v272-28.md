@@ -1,5 +1,7 @@
 # linux-aurora r28 rebase: v272-27's 24 patches onto current upstream
 
+> 2026-12-01: re-pinned again on main b32acf0b7844. Old 0004 (new 0003, AVE 26B123) is dropped: aurora-silicon/linux #3395 merged the same build (CRC 0xd33ed3b4, same layout), enabled rather than probe-only. The J716s jack patch (new 0009) took upstream's Touch ID pin 138 into its gpio-reserved-ranges. The series below is renumbered 0001-0016 in the repo; this table keeps the first re-pin's numbers.
+
 - Old base: aurora-silicon/linux 7f00dc6bc52c (v272-27) + 24 patches (/tmp/r28-patches)
 - New base: origin/main ea7aa3645c1cb853c0320b0f9f1a8515f63d5479 (1232 commits later)
 - Tree: /tmp/r28, HEAD 0177be40d902

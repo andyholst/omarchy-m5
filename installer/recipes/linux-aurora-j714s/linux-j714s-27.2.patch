@@ -1,7 +1,7 @@
-From c5df395666842133b92e5761de1b78bb4bc356ea Mon Sep 17 00:00:00 2001
+From 4545123eaf0e3db8817ef030a5b42cb164c40dc8 Mon Sep 17 00:00:00 2001
 From: Rolando Trevino <rolotrealanis@gmail.com>
 Date: Sat, 7 Nov 2026 15:41:37 -0500
-Subject: [PATCH 01/17] drm/apple: Name the firmware 27 adaptive sync parameter
+Subject: [PATCH 01/16] drm/apple: Name the firmware 27 adaptive sync parameter
 
 The firmware 27 template instance sends adaptive sync as a bare 15,
 where every other instance sends IOMFBPARAM_ADAPTIVE_SYNC (14). The DCP
@@ -44,7 +44,7 @@ index a06e877e4d6d..abc577613a71 100644
  
  #define IOMFB_MESSAGE_TYPE	GENMASK_ULL( 3,  0)
 diff --git a/drivers/gpu/drm/apple/iomfb_template.c b/drivers/gpu/drm/apple/iomfb_template.c
-index c5ca1cb1f140..3b2d449b5c28 100644
+index 642749c0ba37..f55de16a12e6 100644
 --- a/drivers/gpu/drm/apple/iomfb_template.c
 +++ b/drivers/gpu/drm/apple/iomfb_template.c
 @@ -2573,7 +2573,7 @@ static void dcp_on_set_parameter(struct apple_dcp *dcp, void *out, void *cookie)
@@ -68,10 +68,10 @@ index c5ca1cb1f140..3b2d449b5c28 100644
 -- 
 2.56.1
 
-From 8b9889b52d38b0169c894dbc91b4d88fa9b6dde2 Mon Sep 17 00:00:00 2001
+From 3185e6a63b79f0dba22b8ffa062e572ee1f06d5e Mon Sep 17 00:00:00 2001
 From: Rolando Trevino <rolotrealanis@gmail.com>
 Date: Thu, 12 Nov 2026 08:13:48 -0500
-Subject: [PATCH 02/17] drm/apple: firmware 27.3: the full IOMFB method table
+Subject: [PATCH 02/16] drm/apple: firmware 27.3: the full IOMFB method table
  and the 27.3 swap record (J716s daily)
 
 Private to the J716s daily: the IDs beyond the 20 traced ones and the 27.3 swap layout were
@@ -90,7 +90,7 @@ Claude-Session: https://claude.ai/code/session_01BV6NpkesyT31Ta49VjQELY
  5 files changed, 154 insertions(+), 42 deletions(-)
 
 diff --git a/drivers/gpu/drm/apple/dcp-internal.h b/drivers/gpu/drm/apple/dcp-internal.h
-index 6b98091e78d2..f8541fd7996b 100644
+index a7c6e5ef9af2..cd4451848205 100644
 --- a/drivers/gpu/drm/apple/dcp-internal.h
 +++ b/drivers/gpu/drm/apple/dcp-internal.h
 @@ -826,6 +826,8 @@ struct apple_dcp {
@@ -136,7 +136,7 @@ index eb5e11c6868e..1433b0176170 100644
  	if (READ_ONCE(peer->crashed))
  		dcp_peer_swap_error(owner, "peer publication", -EIO);
 diff --git a/drivers/gpu/drm/apple/iomfb_template.c b/drivers/gpu/drm/apple/iomfb_template.c
-index 3b2d449b5c28..7ad7f997b115 100644
+index f55de16a12e6..51afc973b56e 100644
 --- a/drivers/gpu/drm/apple/iomfb_template.c
 +++ b/drivers/gpu/drm/apple/iomfb_template.c
 @@ -424,6 +424,11 @@ static void dcp_swap_submit(struct apple_dcp *dcp, bool oob,
@@ -381,135 +381,10 @@ index d6978e36a49d..1e89e744aa2e 100644
 -- 
 2.56.1
 
-From 709f3c7cf113aac85928ff9c41b6582558cfcf38 Mon Sep 17 00:00:00 2001
-From: TripleU <182648541+TripleU613@users.noreply.github.com>
-Date: Tue, 24 Nov 2026 14:34:19 -0500
-Subject: [PATCH 03/17] media: apple: ave: T6050: admit the macOS 27.2 (26B123)
- encoder firmware, probe only
-
-The AVE half of omarchy-m5 v272 0015, ported onto aurora-silicon/linux
-93e92d293a25 (its ANE half is upstream as #1957). The T6050 27.2 build
-(AppleAVE2FW_H17D, TEXT 0x158000, DATA 0x134000, TEXT CRC 0xd33ed3b4)
-is recognised beside 26A428 and the 27.3 beta, and probes. No encode
-has run on it, so it gets no command layout unless
-apple_ave.ave_t6050_27_2_layout=1, which tries 26A428s layout as the
-27.3 beta and the T8142 27.2 build use.
-
-Signed-off-by: TripleU <182648541+TripleU613@users.noreply.github.com>
-[r28 port: rebased beside upstream df3607c3ac9d (T6050 26B8125, CRC 1e27a926, a different build); ave-abi-test build_count 3 -> 4 for the added entry]
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
----
- drivers/media/platform/apple/ave/ave-abi-test.c |  4 +++-
- drivers/media/platform/apple/ave/ave-drv.c      |  6 ++++++
- drivers/media/platform/apple/ave/ave-fw.c       |  1 +
- drivers/media/platform/apple/ave/ave-layout.c   | 12 ++++++++++++
- drivers/media/platform/apple/ave/ave.h          |  6 ++++++
- 5 files changed, 28 insertions(+), 1 deletion(-)
-
-diff --git a/drivers/media/platform/apple/ave/ave-abi-test.c b/drivers/media/platform/apple/ave/ave-abi-test.c
-index 296f6cba2572..e00dcf7957d2 100644
---- a/drivers/media/platform/apple/ave/ave-abi-test.c
-+++ b/drivers/media/platform/apple/ave/ave-abi-test.c
-@@ -1923,13 +1923,15 @@ static void ave_t6041_text_boot_word(struct kunit *test)
- 	 * The M5 Pro/Max 26A428 build: the same word, which differs per boot on
- 	 * the J775D. The 26C5035 build has none set: its CRC matches as it is.
- 	 */
--	KUNIT_ASSERT_EQ(test, ave_t6050.build_count, 3U);
-+	KUNIT_ASSERT_EQ(test, ave_t6050.build_count, 4U);
- 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[0].text_boot_word, off);
- 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[0].text_crc, AVE_FW_TEXT_CRC_T6050_26A428);
- 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[1].text_boot_word, 0U);
- 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[1].text_crc, AVE_FW_TEXT_CRC_T6050_26C5035);
- 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[2].text_boot_word, 0U);
- 	KUNIT_EXPECT_EQ(test, ave_t6050.builds[2].text_crc, AVE_FW_TEXT_CRC_T6050_26B8125);
-+	KUNIT_EXPECT_EQ(test, ave_t6050.builds[3].text_boot_word, 0U);
-+	KUNIT_EXPECT_EQ(test, ave_t6050.builds[3].text_crc, AVE_FW_TEXT_CRC_T6050_26B123);
- 	KUNIT_EXPECT_EQ(test, ave_t6050.text_link_cell, 0U);
- 	for (u32 i = 0; i < size; i++)
- 		text[i] = i * 7 + 3;
-diff --git a/drivers/media/platform/apple/ave/ave-drv.c b/drivers/media/platform/apple/ave/ave-drv.c
-index c0f6dd664f0d..055c06b9615d 100644
---- a/drivers/media/platform/apple/ave/ave-drv.c
-+++ b/drivers/media/platform/apple/ave/ave-drv.c
-@@ -301,6 +301,12 @@ static const struct ave_fw_build ave_t6050_builds[] = {
- 	{ "26C5035", 0x158000, 0x134000, AVE_FW_TEXT_CRC_T6050_26C5035 },
- 	/* macOS 27.2: 26A428's command layout, as the 27.2 build of the M5 (T8142). */
- 	{ "26B8125", 0x158000, 0x134000, AVE_FW_TEXT_CRC_T6050_26B8125 },
-+	/*
-+	 * macOS 27.2 (26B123): 27.3's segment sizes (the IPSW's AppleAVE2FW_H17D), its own TEXT
-+	 * CRC. Its command layout is not qualified: probe only unless
-+	 * apple_ave.ave_t6050_27_2_layout=1 (ave_layout_for_crc()).
-+	 */
-+	{ "26B123", 0x158000, 0x134000, AVE_FW_TEXT_CRC_T6050_26B123 },
- };
- 
- const struct ave_variant ave_t6050 = {
-diff --git a/drivers/media/platform/apple/ave/ave-fw.c b/drivers/media/platform/apple/ave/ave-fw.c
-index 7d10df6e0f09..f7529f60e1ff 100644
---- a/drivers/media/platform/apple/ave/ave-fw.c
-+++ b/drivers/media/platform/apple/ave/ave-fw.c
-@@ -50,6 +50,7 @@ static const u32 ave_known_text_crc[] = {
- 	AVE_FW_TEXT_CRC_T8103_26B123, /* encoder firmware 9013.55.1, macOS 27.2 / T8103 */
- 	AVE_FW_TEXT_CRC_T8132_26B123, /* encoder firmware macOS 27.2 26B123 / T8132 */
- 	AVE_FW_TEXT_CRC_T8142_26B123, /* encoder firmware 9013.55.1, macOS 27.2 26B123 / T8142 */
-+	AVE_FW_TEXT_CRC_T6050_26B123, /* encoder firmware macOS 27.2 26B123 / T6050 */
- 	0x460c7a7c, /* encoder firmware 6070.11.1 / T6000 */
- 	0x25bfd039, /* encoder firmware 6070.11.1 / T8112 */
- };
-diff --git a/drivers/media/platform/apple/ave/ave-layout.c b/drivers/media/platform/apple/ave/ave-layout.c
-index 17bd3579dd17..cadffb1030e5 100644
---- a/drivers/media/platform/apple/ave/ave-layout.c
-+++ b/drivers/media/platform/apple/ave/ave-layout.c
-@@ -981,6 +981,11 @@ const struct ave_fw_layout ave_layout_6070_11_1 = {
- 	},
- };
- 
-+static bool ave_t6050_27_2_layout;
-+module_param(ave_t6050_27_2_layout, bool, 0444);
-+MODULE_PARM_DESC(ave_t6050_27_2_layout,
-+		 "Drive the T6050 macOS 27.2 (26B123) firmware with 26A428's command layout (default off: probe only)");
-+
- const struct ave_fw_layout *ave_layout_for_crc(u32 crc)
- {
- 	/*
-@@ -1007,6 +1012,13 @@ const struct ave_fw_layout *ave_layout_for_crc(u32 crc)
- 	if (crc == AVE_FW_TEXT_CRC_T6050_26C5035 ||
- 	    crc == AVE_FW_TEXT_CRC_T6050_26B8125)
- 		return &ave_layout_26a428;
-+	/*
-+	 * The T6050's macOS 27.2 build sits between 27.0 and 27.3, which both speak
-+	 * 26A428's layout, but no encode has run on it yet: probe only until
-+	 * ave_t6050_27_2_layout=1 is set and an encode passes.
-+	 */
-+	if (crc == AVE_FW_TEXT_CRC_T6050_26B123 && ave_t6050_27_2_layout)
-+		return &ave_layout_26a428;
- 	if (crc == AVE_FW_TEXT_CRC_T8132_26B123 ||
- 	    crc == AVE_FW_TEXT_CRC_T6041_26B123 ||
- 	    crc == AVE_FW_TEXT_CRC_T8122_26B123 ||
-diff --git a/drivers/media/platform/apple/ave/ave.h b/drivers/media/platform/apple/ave/ave.h
-index 98a378a360d7..dc84c07015f0 100644
---- a/drivers/media/platform/apple/ave/ave.h
-+++ b/drivers/media/platform/apple/ave/ave.h
-@@ -189,6 +189,12 @@ enum ave_opcode {
-  */
- #define AVE_FW_TEXT_CRC_T6041_26B123 0x05baded1
- #define AVE_FW_TEXT_CRC_T6050_26A428 0x87279429
-+/*
-+ * macOS 27.2 (26B123) / T6050: TEXT 0x158000, DATA 0x134000. From the IPSW's
-+ * Firmware/ave/AppleAVE2FW_H17D.im4p (the J714s identity's AVE); 27.2.1 (26B131)
-+ * carries the same bytes.
-+ */
-+#define AVE_FW_TEXT_CRC_T6050_26B123 0xd33ed3b4
- /* macOS 27.3 beta 1 (26C5035r) / T6050: TEXT 0x158000, DATA 0x134000. */
- #define AVE_FW_TEXT_CRC_T6050_26C5035 0xc25b4ddb
- /*
--- 
-2.56.1
-
-From 16a333664f1d96d47be7b38f99ce185fdff74835 Mon Sep 17 00:00:00 2001
+From 8adb06d5bd0d03ce0a0a8fec6d3bee196f5e75b1 Mon Sep 17 00:00:00 2001
 From: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 13:30:00 -0500
-Subject: [PATCH 04/17] arm64: dts: apple: t6050-j714s: Describe the HDMI port
+Subject: [PATCH 03/16] arm64: dts: apple: t6050-j714s: Describe the HDMI port
 
 The J714s HDMI port: dcpext3 -> the atc3 display crossbar -> ATC3 as a fixed
 four-lane DP PHY (the J714sAP ADT has no usb-drd3) -> the on-board DP-to-HDMI
@@ -664,10 +539,10 @@ index 8bea9cee41de..3bf9502fb07f 100644
 -- 
 2.56.1
 
-From fdfcfb358df6a3f7bf2773f3dddbf8538eae3b12 Mon Sep 17 00:00:00 2001
+From df0e7b5d2c7fbf97fdba53ac98c65cc52003005b Mon Sep 17 00:00:00 2001
 From: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 17:15:00 -0500
-Subject: [PATCH 05/17] drm/apple: T6050 HDMI: complete flips locally while the
+Subject: [PATCH 04/16] drm/apple: T6050 HDMI: complete flips locally while the
  output connects
 
 A monitor that wakes from standby when the HDMI link comes up drops HPD about
@@ -718,10 +593,10 @@ index 6c031b8e5338..3f82e1800b4c 100644
  	dcp_hdmi_update_locked(dcp);
  	/* The GPIO edge detector is off throughout an oneshot handler. */
 diff --git a/drivers/gpu/drm/apple/dcp-internal.h b/drivers/gpu/drm/apple/dcp-internal.h
-index f8541fd7996b..b4e50e8975b8 100644
+index cd4451848205..6abe71d237b6 100644
 --- a/drivers/gpu/drm/apple/dcp-internal.h
 +++ b/drivers/gpu/drm/apple/dcp-internal.h
-@@ -1373,6 +1373,9 @@ struct apple_dcp {
+@@ -1381,6 +1381,9 @@ struct apple_dcp {
  	struct delayed_work hdmi_recheck_wq;
  	/* T6030 HDMI converter service requests, see dcp-hdmi.c */
  	struct dcp_hdmi *hdmi;
@@ -731,7 +606,7 @@ index f8541fd7996b..b4e50e8975b8 100644
  
  	/*
  	 * Interrupts of a Thunderbolt DP tunnel's DP IN adapter, to pass to
-@@ -1495,6 +1498,7 @@ void iomfb_queue_crc_h17p(struct apple_dcp *dcp, u32 swap_id);
+@@ -1503,6 +1506,7 @@ void iomfb_queue_crc_h17p(struct apple_dcp *dcp, u32 swap_id);
  void dcp_drm_crtc_page_flip(struct apple_dcp *dcp, ktime_t now);
  void dcp_handle_hotplug_actions(struct apple_dcp *dcp, unsigned int action);
  bool dcp_external_hotplug(struct apple_dcp *dcp, bool connected);
@@ -740,10 +615,10 @@ index f8541fd7996b..b4e50e8975b8 100644
  void dcp_announce_work(struct work_struct *work);
  void dcp_external_crtc_released(struct apple_dcp *dcp);
 diff --git a/drivers/gpu/drm/apple/dcp.c b/drivers/gpu/drm/apple/dcp.c
-index e90ac4e251c8..659a197e1e83 100644
+index 3cfb59af08ca..93266c5be326 100644
 --- a/drivers/gpu/drm/apple/dcp.c
 +++ b/drivers/gpu/drm/apple/dcp.c
-@@ -5425,6 +5425,8 @@ static void dcp_fixed_hdmi_reconnect(struct apple_dcp *dcp, bool poweroff_unplug
+@@ -5435,6 +5435,8 @@ static void dcp_fixed_hdmi_reconnect(struct apple_dcp *dcp, bool poweroff_unplug
  	connected = gpiod_get_value_cansleep(dcp->hdmi_hpd);
  	dev_info(dcp->dev, "%s: DP2HDMI HPD connected:%d\n", __func__, connected);
  
@@ -752,7 +627,7 @@ index e90ac4e251c8..659a197e1e83 100644
  	if (connected && !READ_ONCE(dcp->hdmi_yielded)) {
  		ret = dcp_dptx_connect(dcp, 0);
  		if (ret)
-@@ -8966,6 +8968,9 @@ static int dcp_platform_probe_pipe(struct platform_device *pdev)
+@@ -8997,6 +8999,9 @@ static int dcp_platform_probe_pipe(struct platform_device *pdev)
  		ret = dcp_hdmi_init(dcp);
  		if (ret)
  			return ret;
@@ -826,7 +701,7 @@ index eb1044da9220..1fd245479c6d 100644
  		iomfb_v26_6_flush(dcp, crtc, commit);
  		return;
 diff --git a/drivers/gpu/drm/apple/iomfb_template.c b/drivers/gpu/drm/apple/iomfb_template.c
-index 7ad7f997b115..54848e67c3de 100644
+index 51afc973b56e..610722f766c9 100644
 --- a/drivers/gpu/drm/apple/iomfb_template.c
 +++ b/drivers/gpu/drm/apple/iomfb_template.c
 @@ -2604,6 +2604,7 @@ void DCP_FW_NAME(iomfb_poweron)(struct apple_dcp *dcp)
@@ -840,10 +715,10 @@ index 7ad7f997b115..54848e67c3de 100644
 -- 
 2.56.1
 
-From 91084158d174ec3dbd636f4cf577d782d91b44e2 Mon Sep 17 00:00:00 2001
+From 2b0d844f4d613d6e57542b3b4dd61fb770e77db5 Mon Sep 17 00:00:00 2001
 From: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
 Date: Mon, 16 Nov 2026 21:13:51 -0500
-Subject: [PATCH 06/17] drm/apple: T6050 HDMI: set the fixed output up again
+Subject: [PATCH 05/16] drm/apple: T6050 HDMI: set the fixed output up again
  after a system sleep
 
 After an s2idle on the J714s with a display on the HDMI port the display
@@ -960,10 +835,10 @@ index 3f82e1800b4c..0b19f167e8ef 100644
  	dev_info(dcp->dev, "HDMI: setting up the output again (%s)\n", why);
  	if (dcp->hdmi_pwren)
 diff --git a/drivers/gpu/drm/apple/dcp.c b/drivers/gpu/drm/apple/dcp.c
-index 659a197e1e83..82390dc029c4 100644
+index 93266c5be326..9b64dacf6ab5 100644
 --- a/drivers/gpu/drm/apple/dcp.c
 +++ b/drivers/gpu/drm/apple/dcp.c
-@@ -11698,9 +11698,11 @@ static int dcp_platform_resume(struct device *dev)
+@@ -11755,9 +11755,11 @@ static int dcp_platform_resume(struct device *dev)
  	if (dcp_is_external_h17p(dcp))
  		dcp_typec_route_unpark(dcp);
  	dcp_enable_typec_work(dcp);
@@ -981,10 +856,10 @@ index 659a197e1e83..82390dc029c4 100644
 -- 
 2.56.1
 
-From 069b36eec078039d93d4c51d22b7a63b4fd7c5a8 Mon Sep 17 00:00:00 2001
+From 51f1d8683c048d6e11dda74d95568d4cc3e97c13 Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 16:54:15 -0500
-Subject: [PATCH 07/17] wifi: apple: centauri: t6050: join WPA/WPA2 mixed
+Subject: [PATCH 06/16] wifi: apple: centauri: t6050: join WPA/WPA2 mixed
  networks (TKIP group)
 
 Routers in WPA/WPA2 mixed mode, a common ISP default, advertise a TKIP
@@ -1009,10 +884,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 22 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/net/wireless/apple/centauri/t6050/centauri_wifi.c b/drivers/net/wireless/apple/centauri/t6050/centauri_wifi.c
-index 7e338ac938a8..854a1de83c32 100644
+index bec0b3525913..0668a9956f71 100644
 --- a/drivers/net/wireless/apple/centauri/t6050/centauri_wifi.c
 +++ b/drivers/net/wireless/apple/centauri/t6050/centauri_wifi.c
-@@ -162,8 +162,22 @@ static const u32 akm_suites[] = { WLAN_AKM_SUITE_PSK, WLAN_AKM_SUITE_SAE };
+@@ -163,8 +163,22 @@ static const u32 akm_suites[] = { WLAN_AKM_SUITE_PSK, WLAN_AKM_SUITE_SAE };
  static const u32 cipher_suites[] = {
  	WLAN_CIPHER_SUITE_CCMP,
  	WLAN_CIPHER_SUITE_AES_CMAC,
@@ -1035,7 +910,7 @@ index 7e338ac938a8..854a1de83c32 100644
  /* The firmware's band numbers: 0 is 2.4 GHz, 1 is 5 GHz, 2 is 6 GHz. */
  static int firmware_band(enum nl80211_band band)
  {
-@@ -1572,7 +1586,7 @@ static int select_rsn(const u8 *body, size_t size, u32 akm, u8 *selected)
+@@ -1599,7 +1613,7 @@ static int select_rsn(const u8 *body, size_t size, u32 akm, u8 *selected)
  	tail = offset + 2 + 4 * get_unaligned_le16(body + offset);
  	if (tail + 2 > size)
  		return -EINVAL;
@@ -1044,7 +919,7 @@ index 7e338ac938a8..854a1de83c32 100644
  	    get_unaligned_le16(body + 6) != 1 ||
  	    get_unaligned_be32(body + 8) != WLAN_CIPHER_SUITE_CCMP)
  		return -EOPNOTSUPP;
-@@ -1724,7 +1738,7 @@ static int wifi_connect(struct wiphy *wiphy, struct net_device *netdev,
+@@ -1751,7 +1765,7 @@ static int wifi_connect(struct wiphy *wiphy, struct net_device *netdev,
  	    params->crypto.sae_pwd_len > SAE_PASSWORD_MAX_LEN ||
  	    params->crypto.n_ciphers_pairwise != 1 ||
  	    params->crypto.ciphers_pairwise[0] != WLAN_CIPHER_SUITE_CCMP ||
@@ -1053,7 +928,7 @@ index 7e338ac938a8..854a1de83c32 100644
  	    params->ie_len > sizeof(wifi->request_ie)) {
  		dev_dbg(dev, "connect refused: %d pairwise ciphers, first %08x, group %08x, %zu bytes of elements\n",
  			params->crypto.n_ciphers_pairwise,
-@@ -1760,6 +1774,12 @@ static int wifi_connect(struct wiphy *wiphy, struct net_device *netdev,
+@@ -1787,6 +1801,12 @@ static int wifi_connect(struct wiphy *wiphy, struct net_device *netdev,
  	}
  	rsn_size = ret;
  	sae = akm == WLAN_AKM_SUITE_SAE;
@@ -1069,10 +944,10 @@ index 7e338ac938a8..854a1de83c32 100644
 -- 
 2.56.1
 
-From f7297951a59f7814750ba09448a38c04b6f7bc91 Mon Sep 17 00:00:00 2001
+From 13e19b06d0408aca6b585bd81c2b060fea457524 Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 21:46:25 -0500
-Subject: [PATCH 08/17] arm64: dts: apple: t6050-j716s: front camera
+Subject: [PATCH 07/16] arm64: dts: apple: t6050-j716s: front camera
 
 The J716s's camera: the shared T6050 ISP description (as upstream's
 #2275 adds for the J716s), the camera light (ADT eic offset 141, the
@@ -1093,10 +968,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 43 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j716s.dts b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-index bbaecf6ef51a..5b175af628a3 100644
+index 0f86086fbb3f..d6fcac2f181b 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j716s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-@@ -591,3 +591,46 @@ tp-accel {
+@@ -639,3 +639,46 @@ &atc1_phy {
  
  /* The camera. The loader sets the platform ID from the ADT isp0 sensor-type (0x76). */
  #include "t6050-isp.dtsi"
@@ -1146,10 +1021,10 @@ index bbaecf6ef51a..5b175af628a3 100644
 -- 
 2.56.1
 
-From 820bd015e7e8f80ef0ae3028f725f62f983a104b Mon Sep 17 00:00:00 2001
+From 2510066400102513f7c23743a5f939445135fc75 Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 21:46:25 -0500
-Subject: [PATCH 09/17] arm64: dts: apple: t6050-j716s: jack, microphones and
+Subject: [PATCH 08/16] arm64: dts: apple: t6050-j716s: jack, microphones and
  AOP sensors; speakers held off
 
 The J716s's AOP, its audio service, microphone array, light sensor and
@@ -1168,13 +1043,13 @@ Signed-off-by: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  arch/arm64/boot/dts/apple/t6050-j716s.dts | 102 ++++++++++++++++++++--
- 1 file changed, 97 insertions(+), 5 deletions(-)
+ 1 file changed, 96 insertions(+), 6 deletions(-)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j716s.dts b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-index 5b175af628a3..4025f3ab81e3 100644
+index d6fcac2f181b..6c0913f1b6c2 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j716s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-@@ -447,23 +447,53 @@ &usb_drd2_dart_1 {
+@@ -447,22 +447,50 @@ &usb_drd2_dart_1 {
  	status = "okay";
  };
  
@@ -1211,15 +1086,16 @@ index 5b175af628a3..4025f3ab81e3 100644
  
  /*
 - * Pin 112 takes an SError when read (as on the J716c), so only the pins a node
-- * here names are exposed: 80 (PCIe port 0's PERST#).
+- * here names are exposed: 80 (PCIe port 0's PERST#) and 138 (the Touch ID
+- * sensor's data-ready line).
 + * Pin 112 takes an SError when read (as on the J716c), so only the pins nodes
 + * here name are exposed: 80 (PCIe port 0's PERST#), 107 (the speaker amps'
 + * shutdown line, held low below), 134 and 139 (the jack codec's interrupt and
-+ * reset).
++ * reset) and 138 (the Touch ID sensor's data-ready line).
   */
  &pinctrl_ap {
--	gpio-reserved-ranges = <0 80>, <81 140>;
-+	gpio-reserved-ranges = <0 80>, <81 26>, <108 26>, <135 4>, <140 81>;
+-	gpio-reserved-ranges = <0 80>, <81 57>, <139 82>;
++	gpio-reserved-ranges = <0 80>, <81 26>, <108 26>, <135 3>, <140 81>;
 +
 +	speaker-shutdown-hog {
 +		gpio-hog;
@@ -1229,11 +1105,8 @@ index 5b175af628a3..4025f3ab81e3 100644
 +	};
  };
  
-+
  /*
-  * SMC sensors: the shared fan, power, voltage and current keys, plus every
-  * readable float T* key through apple,discover-temperatures in
-@@ -634,3 +664,65 @@ preset1 {
+@@ -682,3 +710,65 @@ preset1 {
  		};
  	};
  };
@@ -1302,10 +1175,10 @@ index 5b175af628a3..4025f3ab81e3 100644
 -- 
 2.56.1
 
-From 4fff45edbf0106af308cdbb881e0df3c03cc6dbc Mon Sep 17 00:00:00 2001
+From fd7a42a014d550cd1c9cab600dfa017866f5ba8b Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 14:27:05 -0500
-Subject: [PATCH 10/17] soc: apple: sleep: admit a binned part with fewer cores
+Subject: [PATCH 09/16] soc: apple: sleep: admit a binned part with fewer cores
  than the profile's machine
 
 The J714s profile in sleep-t6050.h was measured on the 18-core M5 Pro
@@ -1332,7 +1205,7 @@ Signed-off-by: TripleU <182648541+TripleU613@users.noreply.github.com>
  1 file changed, 40 insertions(+), 8 deletions(-)
 
 diff --git a/drivers/soc/apple/sleep.c b/drivers/soc/apple/sleep.c
-index 611fe3de6e1e..4e6f3a86d8cb 100644
+index 9eecf3a703c0..04ddc07cc633 100644
 --- a/drivers/soc/apple/sleep.c
 +++ b/drivers/soc/apple/sleep.c
 @@ -856,6 +856,8 @@ struct apple_sleep_soc {
@@ -1424,10 +1297,10 @@ index 611fe3de6e1e..4e6f3a86d8cb 100644
 -- 
 2.56.1
 
-From 3ca6b3cd4d2e097c0fd6a86d47549f1bba28d7e7 Mon Sep 17 00:00:00 2001
+From 27591250db8f741b6e08f3782cb81bd98bbc58cc Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
 Date: Sun, 29 Nov 2026 17:07:56 -0500
-Subject: [PATCH 11/17] arm64: dts: apple: t6050-j714s: show the software
+Subject: [PATCH 10/16] arm64: dts: apple: t6050-j714s: show the software
  camera indicator
 
 The J714s has no camera light the kernel drives, so nothing shows while
@@ -1466,10 +1339,10 @@ index 3bf9502fb07f..6bce00b21b84 100644
 -- 
 2.56.1
 
-From c359dbf99eb8f254473b115d3e8e5525268e9397 Mon Sep 17 00:00:00 2001
+From 96b68ee6d2623a2a4c2ac697301b8dde73ab2fec Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 00:57:01 +0100
-Subject: [PATCH 12/17] arm64: dts: apple: t6050-j714c: SEP and Touch ID
+Subject: [PATCH 11/16] arm64: dts: apple: t6050-j714c: SEP and Touch ID
 
 As on the J714s: the sep alias through which the loader reserves the SEP
 firmware, the SEP mailbox and power domain with its two firmware-owned
@@ -1562,10 +1435,10 @@ index 8016bca4daaa..80082af6bf24 100644
 -- 
 2.56.1
 
-From e42741944fab729b602634f95354dc4ca7cb0dc5 Mon Sep 17 00:00:00 2001
+From 1a6a14735e9e7ed18716f10677837f658d00b434 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 00:57:01 +0100
-Subject: [PATCH 13/17] arm64: dts: apple: t6050-j714c: High Power mode
+Subject: [PATCH 12/16] arm64: dts: apple: t6050-j714c: High Power mode
 
 The 14-inch M5 Max has High Power mode, as the 14-inch M5 Pro: the same
 120-byte zETM key, and macOS 27.2 runs its fans the same way in High
@@ -1592,10 +1465,10 @@ index 80082af6bf24..25fac11f9eb8 100644
 -- 
 2.56.1
 
-From a2ba3e6a44e5bf7f0f07120f105d6044aa833488 Mon Sep 17 00:00:00 2001
+From e231510fb6ae1c2b757c046a27b5f9079afcd0b5 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 00:57:01 +0100
-Subject: [PATCH 14/17] arm64: dts: apple: t6050-j714c: GPU and internal panel
+Subject: [PATCH 13/16] arm64: dts: apple: t6050-j714c: GPU and internal panel
  hand-off
 
 The J714c had only the generic peripherals GPU node ("apple,agx-t6050",
@@ -1634,10 +1507,10 @@ index 25fac11f9eb8..f3702f599073 100644
 -- 
 2.56.1
 
-From 6e8a02949b81c2d602ed4bfcb75da7a6dce196a5 Mon Sep 17 00:00:00 2001
+From c6313de2974476a9436ae107af2271ecd64e442c Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 01:48:59 +0100
-Subject: [PATCH 15/17] arm64: dts: apple: t6050-j714c: jack, microphones and
+Subject: [PATCH 14/16] arm64: dts: apple: t6050-j714c: jack, microphones and
  AOP; speakers held off
 
 The J714c's AOP with its audio service, the microphone array, the CS42L84
@@ -1786,10 +1659,10 @@ index f3702f599073..fd4dfbab0090 100644
 -- 
 2.56.1
 
-From 68256d6e9ae122d5840de98ce229b53d8c029a42 Mon Sep 17 00:00:00 2001
+From 64c4fc6df20cd79f6332ebb18cf48c1ff0c110c3 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Sat, 28 Nov 2026 22:04:05 +0100
-Subject: [PATCH 16/17] arm64: dts: apple: t6050-j714c: describe the board as
+Subject: [PATCH 15/16] arm64: dts: apple: t6050-j714c: describe the board as
  the J714s
 
 The J714cAP 27.2 (26B123) device tree template is the J714sAP's apart
@@ -3064,10 +2937,10 @@ index 1d0f29ed5bd1..518a9eb2d066 100644
 -- 
 2.56.1
 
-From 0177be40d902b98679a4fd7331f17e1dfdb85c0d Mon Sep 17 00:00:00 2001
+From 066abf31c8e92b99d5eb05bd18ba83b539d9b285 Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
 Date: Sat, 28 Nov 2026 17:46:40 -0500
-Subject: [PATCH 17/17] arm64: dts: apple: t6050-j714s: give the left-front
+Subject: [PATCH 16/16] arm64: dts: apple: t6050-j714s: give the left-front
  port its LSTX pin back
 
 t6050-j714s-hdmi.dtsi reserves AOP pins 15 to 80, which covers pin 79,

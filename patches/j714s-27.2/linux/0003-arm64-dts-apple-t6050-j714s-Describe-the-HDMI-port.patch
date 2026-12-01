@@ -1,7 +1,7 @@
-From 16a333664f1d96d47be7b38f99ce185fdff74835 Mon Sep 17 00:00:00 2001
+From 8adb06d5bd0d03ce0a0a8fec6d3bee196f5e75b1 Mon Sep 17 00:00:00 2001
 From: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
 Date: Fri, 13 Nov 2026 13:30:00 -0500
-Subject: [PATCH 04/17] arm64: dts: apple: t6050-j714s: Describe the HDMI port
+Subject: [PATCH 03/16] arm64: dts: apple: t6050-j714s: Describe the HDMI port
 
 The J714s HDMI port: dcpext3 -> the atc3 display crossbar -> ATC3 as a fixed
 four-lane DP PHY (the J714sAP ADT has no usb-drd3) -> the on-board DP-to-HDMI

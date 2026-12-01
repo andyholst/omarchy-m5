@@ -1,7 +1,7 @@
-From 0177be40d902b98679a4fd7331f17e1dfdb85c0d Mon Sep 17 00:00:00 2001
+From 066abf31c8e92b99d5eb05bd18ba83b539d9b285 Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
 Date: Sat, 28 Nov 2026 17:46:40 -0500
-Subject: [PATCH 17/17] arm64: dts: apple: t6050-j714s: give the left-front
+Subject: [PATCH 16/16] arm64: dts: apple: t6050-j714s: give the left-front
  port its LSTX pin back
 
 t6050-j714s-hdmi.dtsi reserves AOP pins 15 to 80, which covers pin 79,

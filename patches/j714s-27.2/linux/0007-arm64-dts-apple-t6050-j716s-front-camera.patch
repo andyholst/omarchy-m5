@@ -1,7 +1,7 @@
-From f7297951a59f7814750ba09448a38c04b6f7bc91 Mon Sep 17 00:00:00 2001
+From 13e19b06d0408aca6b585bd81c2b060fea457524 Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 21:46:25 -0500
-Subject: [PATCH 08/17] arm64: dts: apple: t6050-j716s: front camera
+Subject: [PATCH 07/16] arm64: dts: apple: t6050-j716s: front camera
 
 The J716s's camera: the shared T6050 ISP description (as upstream's
 #2275 adds for the J716s), the camera light (ADT eic offset 141, the
@@ -22,10 +22,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 43 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j716s.dts b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-index bbaecf6ef51a..5b175af628a3 100644
+index 0f86086fbb3f..d6fcac2f181b 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j716s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-@@ -591,3 +591,46 @@ tp-accel {
+@@ -639,3 +639,46 @@ &atc1_phy {
  
  /* The camera. The loader sets the platform ID from the ADT isp0 sensor-type (0x76). */
  #include "t6050-isp.dtsi"

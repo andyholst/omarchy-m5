@@ -1,7 +1,7 @@
-From 820bd015e7e8f80ef0ae3028f725f62f983a104b Mon Sep 17 00:00:00 2001
+From 2510066400102513f7c23743a5f939445135fc75 Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 21:46:25 -0500
-Subject: [PATCH 09/17] arm64: dts: apple: t6050-j716s: jack, microphones and
+Subject: [PATCH 08/16] arm64: dts: apple: t6050-j716s: jack, microphones and
  AOP sensors; speakers held off
 
 The J716s's AOP, its audio service, microphone array, light sensor and
@@ -20,13 +20,13 @@ Signed-off-by: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  arch/arm64/boot/dts/apple/t6050-j716s.dts | 102 ++++++++++++++++++++--
- 1 file changed, 97 insertions(+), 5 deletions(-)
+ 1 file changed, 96 insertions(+), 6 deletions(-)
 
 diff --git a/arch/arm64/boot/dts/apple/t6050-j716s.dts b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-index 5b175af628a3..4025f3ab81e3 100644
+index d6fcac2f181b..6c0913f1b6c2 100644
 --- a/arch/arm64/boot/dts/apple/t6050-j716s.dts
 +++ b/arch/arm64/boot/dts/apple/t6050-j716s.dts
-@@ -447,23 +447,53 @@ &usb_drd2_dart_1 {
+@@ -447,22 +447,50 @@ &usb_drd2_dart_1 {
  	status = "okay";
  };
  
@@ -63,15 +63,16 @@ index 5b175af628a3..4025f3ab81e3 100644
  
  /*
 - * Pin 112 takes an SError when read (as on the J716c), so only the pins a node
-- * here names are exposed: 80 (PCIe port 0's PERST#).
+- * here names are exposed: 80 (PCIe port 0's PERST#) and 138 (the Touch ID
+- * sensor's data-ready line).
 + * Pin 112 takes an SError when read (as on the J716c), so only the pins nodes
 + * here name are exposed: 80 (PCIe port 0's PERST#), 107 (the speaker amps'
 + * shutdown line, held low below), 134 and 139 (the jack codec's interrupt and
-+ * reset).
++ * reset) and 138 (the Touch ID sensor's data-ready line).
   */
  &pinctrl_ap {
--	gpio-reserved-ranges = <0 80>, <81 140>;
-+	gpio-reserved-ranges = <0 80>, <81 26>, <108 26>, <135 4>, <140 81>;
+-	gpio-reserved-ranges = <0 80>, <81 57>, <139 82>;
++	gpio-reserved-ranges = <0 80>, <81 26>, <108 26>, <135 3>, <140 81>;
 +
 +	speaker-shutdown-hog {
 +		gpio-hog;
@@ -81,11 +82,8 @@ index 5b175af628a3..4025f3ab81e3 100644
 +	};
  };
  
-+
  /*
-  * SMC sensors: the shared fan, power, voltage and current keys, plus every
-  * readable float T* key through apple,discover-temperatures in
-@@ -634,3 +664,65 @@ preset1 {
+@@ -682,3 +710,65 @@ preset1 {
  		};
  	};
  };

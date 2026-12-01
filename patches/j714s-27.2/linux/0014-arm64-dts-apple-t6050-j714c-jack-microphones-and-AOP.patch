@@ -1,7 +1,7 @@
-From 6e8a02949b81c2d602ed4bfcb75da7a6dce196a5 Mon Sep 17 00:00:00 2001
+From c6313de2974476a9436ae107af2271ecd64e442c Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 01:48:59 +0100
-Subject: [PATCH 15/17] arm64: dts: apple: t6050-j714c: jack, microphones and
+Subject: [PATCH 14/16] arm64: dts: apple: t6050-j714c: jack, microphones and
  AOP; speakers held off
 
 The J714c's AOP with its audio service, the microphone array, the CS42L84

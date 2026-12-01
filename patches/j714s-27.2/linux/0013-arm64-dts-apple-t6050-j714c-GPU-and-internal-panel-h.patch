@@ -1,7 +1,7 @@
-From a2ba3e6a44e5bf7f0f07120f105d6044aa833488 Mon Sep 17 00:00:00 2001
+From e231510fb6ae1c2b757c046a27b5f9079afcd0b5 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 00:57:01 +0100
-Subject: [PATCH 14/17] arm64: dts: apple: t6050-j714c: GPU and internal panel
+Subject: [PATCH 13/16] arm64: dts: apple: t6050-j714c: GPU and internal panel
  hand-off
 
 The J714c had only the generic peripherals GPU node ("apple,agx-t6050",

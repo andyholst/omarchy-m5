@@ -1,7 +1,7 @@
-From 68256d6e9ae122d5840de98ce229b53d8c029a42 Mon Sep 17 00:00:00 2001
+From 64c4fc6df20cd79f6332ebb18cf48c1ff0c110c3 Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Sat, 28 Nov 2026 22:04:05 +0100
-Subject: [PATCH 16/17] arm64: dts: apple: t6050-j714c: describe the board as
+Subject: [PATCH 15/16] arm64: dts: apple: t6050-j714c: describe the board as
  the J714s
 
 The J714cAP 27.2 (26B123) device tree template is the J714sAP's apart

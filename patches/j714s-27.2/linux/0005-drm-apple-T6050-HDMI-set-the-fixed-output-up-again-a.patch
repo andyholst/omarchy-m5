@@ -1,7 +1,7 @@
-From 91084158d174ec3dbd636f4cf577d782d91b44e2 Mon Sep 17 00:00:00 2001
+From 2b0d844f4d613d6e57542b3b4dd61fb770e77db5 Mon Sep 17 00:00:00 2001
 From: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
 Date: Mon, 16 Nov 2026 21:13:51 -0500
-Subject: [PATCH 06/17] drm/apple: T6050 HDMI: set the fixed output up again
+Subject: [PATCH 05/16] drm/apple: T6050 HDMI: set the fixed output up again
  after a system sleep
 
 After an s2idle on the J714s with a display on the HDMI port the display
@@ -118,10 +118,10 @@ index 3f82e1800b4c..0b19f167e8ef 100644
  	dev_info(dcp->dev, "HDMI: setting up the output again (%s)\n", why);
  	if (dcp->hdmi_pwren)
 diff --git a/drivers/gpu/drm/apple/dcp.c b/drivers/gpu/drm/apple/dcp.c
-index 659a197e1e83..82390dc029c4 100644
+index 93266c5be326..9b64dacf6ab5 100644
 --- a/drivers/gpu/drm/apple/dcp.c
 +++ b/drivers/gpu/drm/apple/dcp.c
-@@ -11698,9 +11698,11 @@ static int dcp_platform_resume(struct device *dev)
+@@ -11755,9 +11755,11 @@ static int dcp_platform_resume(struct device *dev)
  	if (dcp_is_external_h17p(dcp))
  		dcp_typec_route_unpark(dcp);
  	dcp_enable_typec_work(dcp);

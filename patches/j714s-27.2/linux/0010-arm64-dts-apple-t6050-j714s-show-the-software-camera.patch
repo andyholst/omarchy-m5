@@ -1,7 +1,7 @@
-From 3ca6b3cd4d2e097c0fd6a86d47549f1bba28d7e7 Mon Sep 17 00:00:00 2001
+From 27591250db8f741b6e08f3782cb81bd98bbc58cc Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
 Date: Sun, 29 Nov 2026 17:07:56 -0500
-Subject: [PATCH 11/17] arm64: dts: apple: t6050-j714s: show the software
+Subject: [PATCH 10/16] arm64: dts: apple: t6050-j714s: show the software
  camera indicator
 
 The J714s has no camera light the kernel drives, so nothing shows while

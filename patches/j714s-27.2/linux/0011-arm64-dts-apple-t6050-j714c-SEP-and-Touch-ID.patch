@@ -1,7 +1,7 @@
-From c359dbf99eb8f254473b115d3e8e5525268e9397 Mon Sep 17 00:00:00 2001
+From 96b68ee6d2623a2a4c2ac697301b8dde73ab2fec Mon Sep 17 00:00:00 2001
 From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
 Date: Thu, 26 Nov 2026 00:57:01 +0100
-Subject: [PATCH 12/17] arm64: dts: apple: t6050-j714c: SEP and Touch ID
+Subject: [PATCH 11/16] arm64: dts: apple: t6050-j714c: SEP and Touch ID
 
 As on the J714s: the sep alias through which the loader reserves the SEP
 firmware, the SEP mailbox and power domain with its two firmware-owned

@@ -1,7 +1,7 @@
-From 069b36eec078039d93d4c51d22b7a63b4fd7c5a8 Mon Sep 17 00:00:00 2001
+From 51f1d8683c048d6e11dda74d95568d4cc3e97c13 Mon Sep 17 00:00:00 2001
 From: Julian Arango <95070226+ja-818@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 16:54:15 -0500
-Subject: [PATCH 07/17] wifi: apple: centauri: t6050: join WPA/WPA2 mixed
+Subject: [PATCH 06/16] wifi: apple: centauri: t6050: join WPA/WPA2 mixed
  networks (TKIP group)
 
 Routers in WPA/WPA2 mixed mode, a common ISP default, advertise a TKIP
@@ -26,10 +26,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 22 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/net/wireless/apple/centauri/t6050/centauri_wifi.c b/drivers/net/wireless/apple/centauri/t6050/centauri_wifi.c
-index 7e338ac938a8..854a1de83c32 100644
+index bec0b3525913..0668a9956f71 100644
 --- a/drivers/net/wireless/apple/centauri/t6050/centauri_wifi.c
 +++ b/drivers/net/wireless/apple/centauri/t6050/centauri_wifi.c
-@@ -162,8 +162,22 @@ static const u32 akm_suites[] = { WLAN_AKM_SUITE_PSK, WLAN_AKM_SUITE_SAE };
+@@ -163,8 +163,22 @@ static const u32 akm_suites[] = { WLAN_AKM_SUITE_PSK, WLAN_AKM_SUITE_SAE };
  static const u32 cipher_suites[] = {
  	WLAN_CIPHER_SUITE_CCMP,
  	WLAN_CIPHER_SUITE_AES_CMAC,
@@ -52,7 +52,7 @@ index 7e338ac938a8..854a1de83c32 100644
  /* The firmware's band numbers: 0 is 2.4 GHz, 1 is 5 GHz, 2 is 6 GHz. */
  static int firmware_band(enum nl80211_band band)
  {
-@@ -1572,7 +1586,7 @@ static int select_rsn(const u8 *body, size_t size, u32 akm, u8 *selected)
+@@ -1599,7 +1613,7 @@ static int select_rsn(const u8 *body, size_t size, u32 akm, u8 *selected)
  	tail = offset + 2 + 4 * get_unaligned_le16(body + offset);
  	if (tail + 2 > size)
  		return -EINVAL;
@@ -61,7 +61,7 @@ index 7e338ac938a8..854a1de83c32 100644
  	    get_unaligned_le16(body + 6) != 1 ||
  	    get_unaligned_be32(body + 8) != WLAN_CIPHER_SUITE_CCMP)
  		return -EOPNOTSUPP;
-@@ -1724,7 +1738,7 @@ static int wifi_connect(struct wiphy *wiphy, struct net_device *netdev,
+@@ -1751,7 +1765,7 @@ static int wifi_connect(struct wiphy *wiphy, struct net_device *netdev,
  	    params->crypto.sae_pwd_len > SAE_PASSWORD_MAX_LEN ||
  	    params->crypto.n_ciphers_pairwise != 1 ||
  	    params->crypto.ciphers_pairwise[0] != WLAN_CIPHER_SUITE_CCMP ||
@@ -70,7 +70,7 @@ index 7e338ac938a8..854a1de83c32 100644
  	    params->ie_len > sizeof(wifi->request_ie)) {
  		dev_dbg(dev, "connect refused: %d pairwise ciphers, first %08x, group %08x, %zu bytes of elements\n",
  			params->crypto.n_ciphers_pairwise,
-@@ -1760,6 +1774,12 @@ static int wifi_connect(struct wiphy *wiphy, struct net_device *netdev,
+@@ -1787,6 +1801,12 @@ static int wifi_connect(struct wiphy *wiphy, struct net_device *netdev,
  	}
  	rsn_size = ret;
  	sae = akm == WLAN_AKM_SUITE_SAE;

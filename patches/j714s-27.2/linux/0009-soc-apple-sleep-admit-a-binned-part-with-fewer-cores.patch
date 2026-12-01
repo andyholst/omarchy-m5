@@ -1,7 +1,7 @@
-From 4fff45edbf0106af308cdbb881e0df3c03cc6dbc Mon Sep 17 00:00:00 2001
+From fd7a42a014d550cd1c9cab600dfa017866f5ba8b Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 14:27:05 -0500
-Subject: [PATCH 10/17] soc: apple: sleep: admit a binned part with fewer cores
+Subject: [PATCH 09/16] soc: apple: sleep: admit a binned part with fewer cores
  than the profile's machine
 
 The J714s profile in sleep-t6050.h was measured on the 18-core M5 Pro
@@ -28,7 +28,7 @@ Signed-off-by: TripleU <182648541+TripleU613@users.noreply.github.com>
  1 file changed, 40 insertions(+), 8 deletions(-)
 
 diff --git a/drivers/soc/apple/sleep.c b/drivers/soc/apple/sleep.c
-index 611fe3de6e1e..4e6f3a86d8cb 100644
+index 9eecf3a703c0..04ddc07cc633 100644
 --- a/drivers/soc/apple/sleep.c
 +++ b/drivers/soc/apple/sleep.c
 @@ -856,6 +856,8 @@ struct apple_sleep_soc {
