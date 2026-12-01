@@ -3,24 +3,19 @@
 # enrolled as a padded Mach-O boot object with SPTM off (kcbz 0), so Linux runs at EL2 on every
 # CPU inside the code-execute window.
 #
-# Aura main 22b71758 (#207 display ADMAC tunables for DP audio, #186 chainload copy stub, #184 MTE
-# tag store, #173 M5 Pro boot path, firmware 27.2 and 27.3 beta (#216), the T6050 storage auto-PM
-# fix #203, post-M4 ANS for the payload #213, the K116s 26B8125 GPU build #187 and the T6050 camera
-# table #188) plus aura-j714s-27.2.patch, betizzel/omarchy-m5 patches/j714s-27.2/aura:
-#   0001  GPU (26B123, 26C5035r rows in #187's table, from #1173) and display hand-off on 27.3 beta 1
-#   0002  notch rows shown by default on M5 (chosen.asahi,show-notch=0 opts out)
-#   0003  the M5 Max 27.3 GPU digest (aura #172, joshuaswarren)
-#   0004  J714s camera on 27.3 beta 1
-#   0005  internal display on 27.2: compat <27 2 0>, DCP image pinned to the IPSW's C51FB0C8-...
-#   0006  J714s camera on 27.2 (the IPSW's ISP segments)
-#   0007  FatBoy721's ATC tunables for a fixed DP PHY (the J714s HDMI port; tested on 27.3)
-#   0008  Jens Axboe's aura #226, adapted by chrisohearn: the 27.2 (26B8125) K114s/K116s DCP image
-#         3D6C8857-... beside the J714s pin, internal panel only; the J714s row is unchanged
+# Aura main f6d78b68 (v1.0.0b18-6; includes #549 single-die MCC/SLC handoff in the ESP Stage 2,
+# #534 M5 Pro GPU operating points from the ADT, #362 T6050 camera from the ADT sensor type,
+# 9e1df433 notch rows by default, 5bbec96f fixed DP PHY tunables, #226/#535 K116s 27.2 DCP image,
+# and the 27.2 DCP image row C51FB0C8-...) plus aura-j714s-27.2.patch, betizzel/omarchy-m5
+# patches/j714s-27.2/aura (series r25):
+#   0001  the J714s 27.2 (26B123) G17S GPU build, from aurora-silicon/linux #1173
+#   0002  the M5 Max 27.3 GPU digest (aura #172, joshuaswarren), for G17S-compatible M5 Max trees
+#   0003  the M5 Max (J714c) 27.2 GPU build 26B123 (XY55bqg6iAw8ttP)
 # Packaged as m1n1-aurora so the image builder and update-m1n1 treat it as the image's Stage 2.
 # Ordinary updates refresh the ESP Stage 2, never enroll Stage 1.
 pkgname=m1n1-aurora
-pkgver=1.6.1.aurora24.v272
-pkgrel=4
+pkgver=1.6.1.aurora25.v272
+pkgrel=1
 pkgdesc='Aura bootloader for the J714s on macOS 27.2 (Stage 2, and the Mach-O Stage 1 to enroll)'
 arch=('aarch64')
 groups=('omarchy-platform-apple-silicon')
@@ -31,20 +26,14 @@ conflicts=('m1n1' 'aura' 'm1n1-neo')
 replaces=('aura' 'm1n1-neo')
 makedepends=('git' 'clang' 'lld' 'llvm' 'rustup' 'make' 'python')
 options=('!strip' '!debug')
-_commit=22b71758dfd048f6a874073db55fbe6bd1d17f44
+_commit=f6d78b6872ac28eb6c1d92e998617642e70d5ee4
 source=("aura::git+$url.git#commit=$_commit"
         aura-j714s-27.2.patch aura-j714s-stage1 bootlogo_48.bin bootlogo_128.bin bootlogo_256.bin)
-sha256sums=('SKIP'
-            'ee0813e523fbce1d6db59af2fc4392b06e922a4776f2c11a5fb8ec5c862c0f21'
-            '5804e26c5e13dab34ad21a69e99f495c89126d989844ba0c44ce8b730d622f81'
-            '6668050653645711ad7523fe2abeb4cbe85a92c875f3eec754b6db23cea2191c'
-            'b19cb017645c7a9068ea0be9b6bb394131d7ca11b28093cf6caa1ffca74b0a4e'
-            '9c659b392aacfa31c62c638003d2257abfdbe17919b5c90cde4c4e62f87addab')
 
 prepare() {
   [[ $(git -C "$srcdir/aura" rev-parse HEAD) == "$_commit" ]]
   patch -d "$srcdir/aura" -p1 --fuzz=0 --batch --no-backup-if-mismatch < "$srcdir/aura-j714s-27.2.patch"
-  rustup toolchain install 1.89.0 --profile minimal --target aarch64-unknown-none-softfloat
+  rustup toolchain install 1.99.0 --profile minimal --target aarch64-unknown-none-softfloat
   # Omarchy's boot logo, the same artwork m1n1-aurora ships.
   mkdir -p "$srcdir/logo"
   for size in 48 128 256; do
@@ -54,7 +43,7 @@ prepare() {
 
 build() {
   cd "$srcdir/aura"
-  export RUSTUP_TOOLCHAIN=1.89.0
+  export RUSTUP_TOOLCHAIN=1.99.0
   local flags=(RELEASE=1 CHAINLOADING=1 USE_CLANG=1 LOGO_DIR="$srcdir/logo" BUILTIN_LOGO=omarchy)
   make clean
   make -j"${OMARCHY_BUILD_JOBS:-10}" "${flags[@]}"
@@ -103,3 +92,9 @@ package() {
   install -Dm644 "$srcdir/aura/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -m644 "$srcdir/aura/3rdparty_licenses/"* "$pkgdir/usr/share/licenses/$pkgname/"
 }
+sha256sums=('932f65b948db8d463b8096598695d7ea6e2419e34516ce6334e7dc359b114c04'
+            '99e209fd47e86dc7e57e8da9b1b33de63c3625a8cb2a1d87a87453b35c6fdd7a'
+            '5804e26c5e13dab34ad21a69e99f495c89126d989844ba0c44ce8b730d622f81'
+            '6668050653645711ad7523fe2abeb4cbe85a92c875f3eec754b6db23cea2191c'
+            'b19cb017645c7a9068ea0be9b6bb394131d7ca11b28093cf6caa1ffca74b0a4e'
+            '9c659b392aacfa31c62c638003d2257abfdbe17919b5c90cde4c4e62f87addab')

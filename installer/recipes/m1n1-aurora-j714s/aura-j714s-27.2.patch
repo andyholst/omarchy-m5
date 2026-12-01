@@ -1,151 +1,58 @@
-From 643302f57c3af654d3d64ce878859729b07cd96d Mon Sep 17 00:00:00 2001
+From c070f06aa8acdba76fe61e11c13633ac9563f261 Mon Sep 17 00:00:00 2001
 From: TripleU <182648541+TripleU613@users.noreply.github.com>
-Date: Wed, 11 Nov 2026 17:02:15 -0500
-Subject: [PATCH 1/8] kboot: T6050: hand the GPU and the internal display over
- on 27.3 beta 1
+Date: Tue, 1 Dec 2026 06:35:59 -0500
+Subject: [PATCH 1/3] kboot: T6050: admit the J714s's 27.2 GPU build (26B123
+ G17S)
 
-The J714s needs the macOS 27.3 beta 1 stub (26C5035r, mBoot-20457.60.65.0.1) to boot all of
-its cores with a raw Stage 1, and the T6050 GPU and DCP handoffs only accepted 27.0 (GPU also
-26B8125 since #187).
+The J714s runs Linux from the macOS 27.2 stub (26B123, mBoot-20457.41.3).
+Its G17S firmware is the 26B123 restore image's, which the T6050 build
+table did not have: the handoff stopped at check 1 (firmware build), so
+the GPU stayed disabled and the operating points of #534 were never
+filled on it.
 
-- GPU: add the J714s's 27.2 (26B123) and 27.3 beta 1 (26C5035r) G17S builds to #187's build
-  table: per build the boot-filled ranges and the TEXT digest Linux's hw/t6050.rs identifies,
-  from aurora-silicon/linux #1173 (Rolando Trevino, rolotrealanis98).
-- DCP: accept 27.3 beta 1 (V27_3B, #216) beside 27.0, take its DCP image as the ADT names it
-  (27.0 stays pinned), and publish apple,firmware-compat <27 3 0>, the key aurora-silicon/linux
-  #1174 chooses its 27.3 method table and swap layout by. dcpext engines must run the internal
-  display's image. The compat idea follows TripleU613's J714s m1n1 (0004; betizzel, FatBoy721).
+Add the 26B123 G17S build: 26B8125's boot-filled ranges (the same record
+offsets) and its own digest, the one Linux's hw/t6050.rs admits for
+"27.2 (26B123), G17S", from aurora-silicon/linux #1173 (Rolando Trevino,
+rolotrealanis98).
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01H3rUWq6LNpSpNAcw8jo4CA
 ---
- src/kboot_display_handoff.c | 32 +++++++++++++++++---------
- src/kboot_gpu.c             | 45 ++++++++++++++++++++++++++++++-------
- 2 files changed, 59 insertions(+), 18 deletions(-)
+ src/kboot_gpu.c | 22 ++++++++++++++++++++--
+ 1 file changed, 20 insertions(+), 2 deletions(-)
 
-diff --git a/src/kboot_display_handoff.c b/src/kboot_display_handoff.c
-index ad3edb2a..1ce1df49 100644
---- a/src/kboot_display_handoff.c
-+++ b/src/kboot_display_handoff.c
-@@ -3235,7 +3235,11 @@ static bool dcp6_dt_describes(void *dt)
-  * iBoot leaves the DCP running and both of its DARTs locked on four-level roots. The kernel adopts
-  * that session and resolves firmware DVAs through the live tables, so this publishes no
-  * iommu-addresses: only what the ADT says, checked against the device tree and the registers.
-- * The image is pinned because 27.0 and 27.0.1 report the same iBoot version.
-+ * The 27.0 image is pinned because 27.0 and 27.0.1 report the same iBoot version. The 27.3 beta 1
-+ * stub (26C5035r, the first that boots all of the M5 Pro's cores) is one iBoot version; its image
-+ * is taken as the ADT names it, and published with apple,firmware-compat <27 3 0>, the key Linux's
-+ * firmware-27 DCP driver chooses its 27.3 method table and swap layout by (aurora-silicon/linux
-+ * #1174). As TripleU613's m1n1 for the J714s does (betizzel's 27.3 handoff).
-  */
- #define T6050_DCP_UUID  "64863924-B56B-3E32-87FE-038677F52709"
- #define T6050_NDISP     5       /* disp0 reg[0..4] are the dcp's disp-0..disp-4 */
-@@ -3259,8 +3263,12 @@ static struct {
-     u64 coproc, pmc, pmc_size, vram, vram_size;
-     u32 bw_offset, nits, nclk, clk_id[T6050_CLOCKS], clk_hz[T6050_CLOCKS], pmc_ph;
-     const char *gamut;
-+    char uuid[40];
-+    const struct fw_version_info *compat;
- } t6050;
- 
-+static const struct fw_version_info t6050_compat_27_3 = {V27_3B, "27.3", {27, 3, 0}, 3, "compat"};
-+
- /* The dcp's reg entries and the ADT reg each equals (coproc: a prefix of it) */
- static const struct {
-     char name[10];
-@@ -3313,10 +3321,14 @@ static T6050_INIT int t6050_check_adt(void)
-     int disp0 = adt_path_offset(adt, "/arm-io/disp0");
-     const char *uuid = nub < 0 ? NULL : adt_getprop(adt, nub, "uuid", &len);
- 
--    if (os_firmware.version != V27_0)
--        bail("OS firmware %s is not 27.0\n", os_firmware.string);
--    if (!dcp6_is_uuid(uuid, len) || strcmp(uuid, T6050_DCP_UUID))
-+    if (os_firmware.version != V27_0 && os_firmware.version != V27_3B)
-+        bail("OS firmware %s is not 27.0 or 27.3 beta 1\n", os_firmware.string);
-+    t6050.compat = os_firmware.version == V27_3B ? &t6050_compat_27_3 : &os_firmware;
-+    if (!dcp6_is_uuid(uuid, len) || len > sizeof(t6050.uuid) ||
-+        (os_firmware.version == V27_0 && strcmp(uuid, T6050_DCP_UUID)))
-         bail("DCP image %s is not " T6050_DCP_UUID "\n", dcp6_is_uuid(uuid, len) ? uuid : "(none)");
-+    strcpy(t6050.uuid, uuid);
-+    dlog("DCP image %s, firmware-compat %s\n", t6050.uuid, t6050.compat->string);
-     if (dcp6_adt_u32(nub, "running", &val) || val != 1 || disp0 < 0 ||
-         adt_getprop(adt, disp0, "external", NULL))
-         bail("the DCP is not running an internal panel\n");
-@@ -3493,8 +3505,8 @@ static T6050_TEXT int t6050_publish(void *dt)
-     if (firmware_set_fdt(dt, kboot_fdt_path_exact(dt, t6050.path[T6050_DCP]),
-                          "apple,firmware-version", &os_firmware) ||
-         firmware_set_fdt(dt, kboot_fdt_path_exact(dt, t6050.path[T6050_DCP]),
--                         "apple,firmware-compat", &os_firmware) ||
--        t6050_setprop(dt, T6050_DCP, "apple,firmware-uuid", T6050_DCP_UUID, sizeof(T6050_DCP_UUID)))
-+                         "apple,firmware-compat", t6050.compat) ||
-+        t6050_setprop(dt, T6050_DCP, "apple,firmware-uuid", t6050.uuid, strlen(t6050.uuid) + 1))
-         return -1;
- 
-     /* The bandwidth scratch, in the PMC metadata (disp0 reg[4]), as register window 5 */
-@@ -3574,7 +3586,7 @@ static T6050_TEXT int t6050_ext_one(void *dt, int n)
-     snprintf(a, sizeof(a), "/arm-io/dcpext%d/iop-dcpext%d-nub", n, n);
-     int nub = adt_path_offset(adt, a);
-     const char *uuid = nub < 0 ? NULL : adt_getprop(adt, nub, "uuid", &len);
--    if (!dcp6_is_uuid(uuid, len) || strcmp(uuid, T6050_DCP_UUID) ||
-+    if (!dcp6_is_uuid(uuid, len) || strcmp(uuid, t6050.uuid) ||
-         dcp6_adt_u32(nub, "running", &val) || val != 1)
-         bail("dcpext%d: not running the pinned image\n", n);
-     snprintf(a, sizeof(a), "/arm-io/dcpext%d", n);
-@@ -3672,9 +3684,9 @@ static T6050_TEXT int t6050_ext_one(void *dt, int n)
-     if (firmware_set_fdt(dt, kboot_fdt_path_exact(dt, path[0]), "apple,firmware-version",
-                          &os_firmware) ||
-         firmware_set_fdt(dt, kboot_fdt_path_exact(dt, path[0]), "apple,firmware-compat",
--                         &os_firmware) ||
--        fdt_setprop(dt, kboot_fdt_path_exact(dt, path[0]), "apple,firmware-uuid", T6050_DCP_UUID,
--                    sizeof(T6050_DCP_UUID)) ||
-+                         t6050.compat) ||
-+        fdt_setprop(dt, kboot_fdt_path_exact(dt, path[0]), "apple,firmware-uuid", t6050.uuid,
-+                    strlen(t6050.uuid) + 1) ||
-         fdt_setprop(dt, kboot_fdt_path_exact(dt, path[0]), "apple,bw-scratch", v, sizeof(v)))
-         return -1;
-     if (output && fdt_appendprop(dt, kboot_fdt_path_exact(dt, t6050.path[T6050_DISP]), "iommus",
 diff --git a/src/kboot_gpu.c b/src/kboot_gpu.c
-index 99f172fa..19572731 100644
+index caa93e49..750d7ec3 100644
 --- a/src/kboot_gpu.c
 +++ b/src/kboot_gpu.c
-@@ -3994,12 +3994,12 @@ disable:
- }
+@@ -4485,7 +4485,7 @@ disable:
+ #endif
  
  /*
 - * T6050 G17S (M5 Pro: J714s on the 27.0 firmware, K116s on 27.2). iBoot loads both roles' __TEXT
-- * back to back, their __DATA and __DATA_SHARED_RO in one run, and leaves the UAT ranges empty:
-- * each role publishes its kernel root while it boots. Linux's driver takes the four UAT ranges,
-- * fw-text and fw-data as no-map reservations, and admits only a build whose TEXT normalizes to
-- * that build's digest (its fwid rule: the build's boot-filled ranges, the entropy records among
-- * them, zeroed; Linux also checks the records' tags).
-+ * T6050 G17S (M5 Pro: J714s on the 27.0, 27.2 and 27.3 beta 1 firmware, K116s on 27.2). iBoot
-+ * loads both roles' __TEXT back to back, their __DATA and __DATA_SHARED_RO in one run, and leaves
-+ * the UAT ranges empty: each role publishes its kernel root while it boots. Linux's driver takes
-+ * the four UAT ranges, fw-text and fw-data as no-map reservations, and admits only a build whose
-+ * TEXT normalizes to that build's digest (its fwid rule: the build's boot-filled ranges, the
-+ * entropy records among them, zeroed; Linux also checks the records' tags).
-  *
-  * When the device tree describes the GPU (alias "gpu", apple,agx-g17s, disabled), check the ADT
-  * and this build, then fill the reservations and enable the GPU power states, both mailboxes and
-@@ -4018,7 +4018,7 @@ static const struct {
-         u32 fill[8][2];
++ * T6050 G17S (M5 Pro: J714s on 27.0 and 27.2, K116s on 27.2). iBoot loads both roles' __TEXT
+  * back to back, their __DATA and __DATA_SHARED_RO in one run, and leaves the UAT ranges empty:
+  * each role publishes its kernel root while it boots. Linux's driver takes the four UAT ranges,
+  * fw-text and fw-data as no-map reservations, and admits only a build whose TEXT normalizes to
+@@ -4513,7 +4513,7 @@ static const struct {
+         u32 text, fill[8][2]; /* fw-text's size, its boot-filled ranges */
          u8 sha[32];
-         char name[8];
--    } build[2];
-+    } build[4];
+         char name[8], gpu; /* G17<gpu> for the log */
+-    } build[4];
++    } build[5];
  } t6050_gpu = {
      /* The UAT ranges (base, size), then the bounds of both roles' __DATA and SRO */
      {"gpu-region-base", "gpu-region-size", "gfx-shared-region-base", "gfx-shared-region-size",
-@@ -4061,7 +4061,36 @@ static const struct {
-       {0xaf, 0x68, 0xd0, 0x34, 0xa3, 0xf0, 0x06, 0xb4, 0x3d, 0xab, 0x66,
-        0x1b, 0x82, 0x5f, 0x12, 0x59, 0x8c, 0xb8, 0x6e, 0x4d, 0x2a, 0x0e,
+@@ -4561,6 +4561,24 @@ static const struct {
         0x38, 0x44, 0xf1, 0x4f, 0xa5, 0x05, 0x9f, 0x38, 0xf6, 0xcb},
--      "26B8125"}},
-+      "26B8125"},
+       "26B8125",
+       'S'},
 +     /*
-+      * 26B123 (27.2) G17S, the J714s restore image: 26B8125's record offsets, its own digest.
-+      * 27.2 and 27.3 beta 1 from aurora-silicon/linux #1173 (Rolando Trevino).
++      * 26B123 (27.2) G17S, the J714s restore image: 26B8125's records, its own digest
++      * (aurora-silicon/linux #1173, Rolando Trevino)
 +      */
-+     {{{0x224, 4},
++     {T6050_GPU_TEXT,
++      {{0x224, 4},
 +       {0x23c, 8},
 +       {0x49764, 0x740},
 +       {0x49ea4, 0x231},
@@ -156,107 +63,56 @@ index 99f172fa..19572731 100644
 +      {0x2b, 0x46, 0x13, 0xc6, 0x2a, 0x8a, 0x00, 0x7f, 0x22, 0xa9, 0x41,
 +       0x01, 0x70, 0x2c, 0x9a, 0xc6, 0xc4, 0xe9, 0x0f, 0x2e, 0x12, 0x3f,
 +       0x3b, 0x36, 0xfb, 0xe6, 0xff, 0xea, 0x91, 0x3f, 0x0f, 0xd9},
-+      "26B123"},
-+     /* 26C5035r (27.3 beta 1) G17S, J714s */
-+     {{{0x224, 4},
-+       {0x23c, 8},
-+       {0x4976c, 0x740},
-+       {0x49eac, 0x231},
-+       {0x50224, 4},
-+       {0x5023c, 8},
-+       {0x9d1ec, 0x740},
-+       {0x9d92c, 0x231}},
-+      {0xb5, 0x53, 0x7c, 0x8f, 0x06, 0xbd, 0x19, 0xeb, 0xf0, 0xef, 0xd0,
-+       0xcb, 0xfb, 0x65, 0x52, 0x33, 0x9a, 0x10, 0xd4, 0xaf, 0xc4, 0xed,
-+       0xa9, 0xd2, 0x1c, 0xbe, 0xdc, 0x36, 0x66, 0x76, 0x36, 0x00},
-+      "26C5035"}},
- };
- extern void aura_sha256(const void *data, size_t size, u8 digest[32]);
- 
++      "26B123",
++      'S'},
+      /* 26A428 (27.0) G17D, J775D: Linux's hw/t6050.rs CONFIG_ULTRA */
+      {T6050_GPU_TEXT_D,
+       {{0x224, 4},
 -- 
-2.56.0
+2.56.1
 
-From 383577ab302e9b2e624f6d3e9ed79aad6b425413 Mon Sep 17 00:00:00 2001
+From dab3e0da61523b439a3d4415572cabe3adeaeabe Mon Sep 17 00:00:00 2001
 From: TripleU <usher@gentechsolution.com>
-Date: Wed, 11 Nov 2026 18:39:56 -0500
-Subject: [PATCH 2/8] kboot: M5: show the notch rows by default
-
-The full 3024x1964 panel (notch rows included) is what the J714s image wants by
-default, as our m1n1 (m1n1-installer 0006/0007) did. Without a config line
-Aura now keeps iBoot's full framebuffer on T6050/T6051 and sets
-/chosen/asahi,show-notch = "1" for the display driver; chosen.asahi,show-notch=0
-opts out.
----
- src/kboot.c | 10 +++++++++-
- 1 file changed, 9 insertions(+), 1 deletion(-)
-
-diff --git a/src/kboot.c b/src/kboot.c
-index f5da83b6..81428a95 100644
---- a/src/kboot.c
-+++ b/src/kboot.c
-@@ -171,7 +171,8 @@ static bool kboot_show_notch(void)
-         if (!strcmp(chosen_params[i][0], "asahi,show-notch"))
-             return chosen_params[i][1] && !strcmp(chosen_params[i][1], "1");
-     }
--    return false;
-+    /* omarchy-m5: on M5 the full panel (notch rows) is the default; chosen.asahi,show-notch=0 opts out */
-+    return chip_id == T6050 || chip_id == T6051;
- }
- 
- static int dt_set_rng_seed_sep(int node)
-@@ -1158,6 +1159,13 @@ static int dt_set_chosen(void)
-         printf("FDT: set chosen.%s\n", name);
-     }
- 
-+    /* Tell the display driver the same default kboot_show_notch() chose (dcp.c reads it) */
-+    if (kboot_show_notch() && !kboot_chosen_param("asahi,show-notch")) {
-+        if (fdt_setprop_string(dt, node, "asahi,show-notch", "1") < 0)
-+            bail("FDT: couldn't set chosen.asahi,show-notch property\n");
-+        printf("FDT: set chosen.asahi,show-notch (M5 default)\n");
-+    }
-+
-     if (dt_set_stdout_path(node))
-         return -1;
- 
--- 
-2.56.0
-
-From b10b85be0eeea839f4ee410bdd3962520bc194cc Mon Sep 17 00:00:00 2001
-From: TripleU <usher@gentechsolution.com>
-Date: Wed, 11 Nov 2026 19:25:29 -0500
-Subject: [PATCH 3/8] kboot: T6050: also admit the M5 Max's 27.3 GPU build
+Date: Tue, 1 Dec 2026 06:36:22 -0500
+Subject: [PATCH 2/3] kboot: T6050: also admit the M5 Max's 27.3 GPU build
  (aura #172)
 
 joshuaswarren's aurora-silicon/aura #172 (60a3b0fdb3) accepts the 26C5035r digest he
-measured on an M5 Max, normalized with the 27.0 record offsets. Our 27.3 hand-off keeps a
-table of builds, so his digest goes in as one more entry rather than a second check.
+measured on an M5 Max, normalized with the 27.0 record offsets. The M5 Max boards whose
+device trees name the GPU apple,agx-g17s (the J714c's includes the J714s's GPU node) take
+the G17S handoff, not #281's apple,agx-g17c fill, so the digest goes in as one more entry
+of the build table, logged as G17C.
 
 Co-authored-by: Joshua Warren <816217+joshuaswarren@users.noreply.github.com>
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01H3rUWq6LNpSpNAcw8jo4CA
 ---
- src/kboot_gpu.c | 15 ++++++++++++++-
- 1 file changed, 14 insertions(+), 1 deletion(-)
+ src/kboot_gpu.c | 20 +++++++++++++++++++-
+ 1 file changed, 19 insertions(+), 1 deletion(-)
 
 diff --git a/src/kboot_gpu.c b/src/kboot_gpu.c
-index 19572731..d44fcddc 100644
+index 750d7ec3..5b972cc9 100644
 --- a/src/kboot_gpu.c
 +++ b/src/kboot_gpu.c
-@@ -4018,7 +4018,7 @@ static const struct {
-         u32 fill[8][2];
+@@ -4513,7 +4513,7 @@ static const struct {
+         u32 text, fill[8][2]; /* fw-text's size, its boot-filled ranges */
          u8 sha[32];
-         char name[8];
--    } build[4];
-+    } build[5];
+         char name[8], gpu; /* G17<gpu> for the log */
+-    } build[5];
++    } build[6];
  } t6050_gpu = {
      /* The UAT ranges (base, size), then the bounds of both roles' __DATA and SRO */
      {"gpu-region-base", "gpu-region-size", "gfx-shared-region-base", "gfx-shared-region-size",
-@@ -4090,6 +4090,19 @@ static const struct {
-       {0xb5, 0x53, 0x7c, 0x8f, 0x06, 0xbd, 0x19, 0xeb, 0xf0, 0xef, 0xd0,
-        0xcb, 0xfb, 0x65, 0x52, 0x33, 0x9a, 0x10, 0xd4, 0xaf, 0xc4, 0xed,
-        0xa9, 0xd2, 0x1c, 0xbe, 0xdc, 0x36, 0x66, 0x76, 0x36, 0x00},
-+      "26C5035"},
-+     /* 26C5035r (27.3) on the M5 Max, with 26A428's records: aura #172 (joshuaswarren) */
-+     {{{0x224, 4},
+@@ -4579,6 +4579,24 @@ static const struct {
+        0x3b, 0x36, 0xfb, 0xe6, 0xff, 0xea, 0x91, 0x3f, 0x0f, 0xd9},
+       "26B123",
+       'S'},
++     /*
++      * 26C5035r (27.3) on the M5 Max, whose device trees name the GPU apple,agx-g17s: 26A428's
++      * records, its own digest (aura #172, joshuaswarren)
++      */
++     {T6050_GPU_TEXT,
++      {{0x224, 4},
 +       {0x23c, 8},
 +       {0x49720, 0x740},
 +       {0x49e60, 0x231},
@@ -267,451 +123,80 @@ index 19572731..d44fcddc 100644
 +      {0xb7, 0x97, 0x17, 0x83, 0x72, 0xd1, 0xde, 0xb2, 0x8b, 0x56, 0xb5,
 +       0xcc, 0x43, 0xe6, 0x45, 0xb1, 0x09, 0x88, 0x60, 0xc1, 0x6d, 0x69,
 +       0x1f, 0x59, 0x91, 0xc1, 0xad, 0x8a, 0xfd, 0x5c, 0x07, 0xeb},
-       "26C5035"}},
- };
- extern void aura_sha256(const void *data, size_t size, u8 digest[32]);
++      "26C5035",
++      'C'},
+      /* 26A428 (27.0) G17D, J775D: Linux's hw/t6050.rs CONFIG_ULTRA */
+      {T6050_GPU_TEXT_D,
+       {{0x224, 4},
 -- 
-2.56.0
+2.56.1
 
-From 71f828b5794bcdefbbc08fb194f1c9f39e2d2d50 Mon Sep 17 00:00:00 2001
-From: TripleU <182648541+TripleU613@users.noreply.github.com>
-Date: Thu, 12 Nov 2026 03:36:02 -0500
-Subject: [PATCH 4/8] kboot: T6050: hand the J714s camera over on 27.3 beta 1
+From f9614ffa77d3affa5b88f4a78c78b2206ad24f4f Mon Sep 17 00:00:00 2001
+From: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 06:36:22 -0500
+Subject: [PATCH 3/3] kboot: T6050: admit the M5 Max (G17C) 27.2 GPU build
+ (26B123)
 
-The J714s's isp0 on the 27.3 beta 1 stub (mBoot-20457.60.65.0.1) keeps
-27.0's sensor type 0x74 and the same two firmware segments: TEXT 0xc1c000
-at phys 0x100010cc000, DATA 0x13d0000 at 0x100026a4000, remapped at
-0x10000000000 and 0x10000c1c000. Add a 27.3 beta 1 row for it to the
-camera table of aura #188.
+The J714c on the 27.2 stub loads the second GFX/GFX1 images of
+armfw_g17x/armfw1_g17x (61B4CD74 / D93B638C). Same record offsets as
+the G17S 26B123 row; digest from the IPSW, by the method that
+reproduces the G17S 26B123 and G17C 26C5035r rows. The kernel side,
+the same digest in drm/asahi hw/t6050.rs, is already in
+aurora-silicon/linux 7a4afed5 (v272-20).
 
-A board may now have one row per firmware: rows of another firmware are
-skipped instead of refusing the hand-off.
+The J714c device tree names its GPU apple,agx-g17s (it includes the
+J714s's GPU node), so it takes the G17S build table rather than the
+apple,agx-g17c fill of #281.
 
+Signed-off-by: XY55bqg6iAw8ttP <132220364+XY55bqg6iAw8ttP@users.noreply.github.com>
+[TripleU: rebased onto aura f6d78b68: the row takes the table's fw-text
+size and the 'C' log letter]
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01H3rUWsmTuAiei3A7JojjHG
+Claude-Session: https://claude.ai/code/session_01H3rUWq6LNpSpNAcw8jo4CA
 ---
- src/kboot.c | 14 ++++++++++----
- 1 file changed, 10 insertions(+), 4 deletions(-)
+ src/kboot_gpu.c | 22 +++++++++++++++++++++-
+ 1 file changed, 21 insertions(+), 1 deletion(-)
 
-diff --git a/src/kboot.c b/src/kboot.c
-index 81428a95..323b85ae 100644
---- a/src/kboot.c
-+++ b/src/kboot.c
-@@ -9387,7 +9387,7 @@ t6050_isp_segments_valid(const struct adt_segment_ranges *seg, u32 len, u64 ram,
-  * snapshot physical addresses. The kernel allocates the small main-memory
-  * tail and owns all power, DART and firmware-start operations. J716c (0x75)
-  * and J714s (0x74) on 27.0, K114c (0xb9) on 27.3 beta and K116s (0xbc) on
-- * 27.2 use the same two segment names.
-+ * 27.2 use the same two segment names; so does the J714s on 27.3 beta 1.
-  */
- __attribute__((section(".init.t6050_isp"))) static int t6050_isp_add_mem_region(uint32_t phandle,
-                                                                                 const char *name)
-@@ -9409,6 +9409,11 @@ static const struct {
-     {"apple,j716c", 0x75, V27_0},
-     {"apple,j714s", 0x74, V27_0},
-     {"apple,k114c", 0xb9, V27_3B},
-+    /*
-+     * J714s on the 27.3 beta 1 stub (mBoot-20457.60.65.0.1): its ADT isp0 keeps 27.0's sensor
-+     * type and the same two segments (TEXT 0xc1c000, DATA 0x13d0000 at remap 0x10000000000).
-+     */
-+    {"apple,j714s", 0x74, V27_3B},
-     /*
-      * K116s: ADT isp0 of 27.2 (26B8125). Firmware uuid 980F533B-34EA-3FBA-878C-809F6AF57345,
-      * the IPSW's isp_bni/adc-nyx-sck11pm; its K116 connection table has one FrontRGB IMX958.
-@@ -9427,11 +9432,12 @@ static int dt_set_t6050_isp(const char **why)
-     u32 want = 0;
-     *why = "board or firmware not in the table";
-     for (unsigned int i = 0; i < ARRAY_SIZE(t6050_isp_boards); i++) {
--        if (fdt_node_check_compatible(dt, 0, t6050_isp_boards[i].compat))
-+        /* A board may have a row per firmware: take the row of the running one. */
-+        if (fdt_node_check_compatible(dt, 0, t6050_isp_boards[i].compat) ||
-+            os_firmware.version != t6050_isp_boards[i].fw)
-             continue;
--        if (os_firmware.version != t6050_isp_boards[i].fw)
--            return -1;
-         want = t6050_isp_boards[i].sensor_type;
-+        break;
-     }
-     if (!want)
-         return -1;
--- 
-2.56.0
-
-From b914777284b14fad22356763ef9454a28aaa5c18 Mon Sep 17 00:00:00 2001
-From: TripleU <182648541+TripleU613@users.noreply.github.com>
-Date: Thu, 12 Nov 2026 23:55:40 -0500
-Subject: [PATCH 5/8] kboot: T6050: hand the internal display over on 27.2
-
-The J714s moves its Linux stub to macOS 27.2 (26B123, mBoot-20457.41.3),
-upstream's Mach-O target. The T6050 DCP hand-off admitted 27.0 and 27.3
-beta 1 only, so on 27.2 the panel stayed on simpledrm.
-
-Admit 27.2 and publish apple,firmware-compat <27 2 0> (the firmware's own
-version), which aurora-silicon/linux iomfb_v27.c keys dcp_methods_27_2 by.
-Pin the 27.2 image as 27.0's is pinned: C51FB0C8-C45D-39B0-85BC-520E600FC950,
-read from the IPSW. In the J714s identity's Firmware/dcp/t605xdcp.im4p it is
-the LC_UUID of the Mach-O at 0x1114608, where 27.0's payload has its pinned
-64863924-... at 0x10f8608, and it appears at the same five places in the
-payload. dcpext engines must run the same image, as before.
-
-Not booted: no J714s has run a 27.2 stub. If the 27.2 ADT names another
-image, the hand-off refuses (simpledrm) and logs the UUID it found.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
----
- src/kboot_display_handoff.c | 24 ++++++++++++++++++------
- 1 file changed, 18 insertions(+), 6 deletions(-)
-
-diff --git a/src/kboot_display_handoff.c b/src/kboot_display_handoff.c
-index 1ce1df49..4e7cc77b 100644
---- a/src/kboot_display_handoff.c
-+++ b/src/kboot_display_handoff.c
-@@ -3240,8 +3240,16 @@ static bool dcp6_dt_describes(void *dt)
-  * is taken as the ADT names it, and published with apple,firmware-compat <27 3 0>, the key Linux's
-  * firmware-27 DCP driver chooses its 27.3 method table and swap layout by (aurora-silicon/linux
-  * #1174). As TripleU613's m1n1 for the J714s does (betizzel's 27.3 handoff).
-+ *
-+ * 27.2 (26B123, mBoot-20457.41.3) is pinned to its image too, and published with its own
-+ * apple,firmware-compat <27 2 0>, the key Linux's 27.2 method table is chosen by. The UUID is the
-+ * IPSW's: in the J714s identity's Firmware/dcp/t605xdcp.im4p, the Mach-O that holds 27.0's pinned
-+ * UUID (at 0x10f8608, after the 0x10f8000 fileset) sits at 0x1114608 in 26B123, and its UUID
-+ * appears at the same five places in the payload as 27.0's does. A J714s whose 27.2 ADT names
-+ * another image keeps simpledrm, and Aura's log says which UUID it named.
-  */
--#define T6050_DCP_UUID  "64863924-B56B-3E32-87FE-038677F52709"
-+#define T6050_DCP_UUID     "64863924-B56B-3E32-87FE-038677F52709"
-+#define T6050_DCP_UUID_272 "C51FB0C8-C45D-39B0-85BC-520E600FC950"
- #define T6050_NDISP     5       /* disp0 reg[0..4] are the dcp's disp-0..disp-4 */
- #define T6050_BW_BASE   0x20000 /* bandwidth agent 0's scratch in the PMC metadata */
- #define T6050_BW_STRIDE 0x4000
-@@ -3321,12 +3329,16 @@ static T6050_INIT int t6050_check_adt(void)
-     int disp0 = adt_path_offset(adt, "/arm-io/disp0");
-     const char *uuid = nub < 0 ? NULL : adt_getprop(adt, nub, "uuid", &len);
- 
--    if (os_firmware.version != V27_0 && os_firmware.version != V27_3B)
--        bail("OS firmware %s is not 27.0 or 27.3 beta 1\n", os_firmware.string);
-+    if (os_firmware.version != V27_0 && os_firmware.version != V27_2 &&
-+        os_firmware.version != V27_3B)
-+        bail("OS firmware %s is not 27.0, 27.2 or 27.3 beta 1\n", os_firmware.string);
-     t6050.compat = os_firmware.version == V27_3B ? &t6050_compat_27_3 : &os_firmware;
--    if (!dcp6_is_uuid(uuid, len) || len > sizeof(t6050.uuid) ||
--        (os_firmware.version == V27_0 && strcmp(uuid, T6050_DCP_UUID)))
--        bail("DCP image %s is not " T6050_DCP_UUID "\n", dcp6_is_uuid(uuid, len) ? uuid : "(none)");
-+    const char *pin = os_firmware.version == V27_0   ? T6050_DCP_UUID
-+                      : os_firmware.version == V27_2 ? T6050_DCP_UUID_272
-+                                                     : NULL;
-+    if (!dcp6_is_uuid(uuid, len) || len > sizeof(t6050.uuid) || (pin && strcmp(uuid, pin)))
-+        bail("DCP image %s is not %s\n", dcp6_is_uuid(uuid, len) ? uuid : "(none)",
-+             pin ? pin : "a UUID");
-     strcpy(t6050.uuid, uuid);
-     dlog("DCP image %s, firmware-compat %s\n", t6050.uuid, t6050.compat->string);
-     if (dcp6_adt_u32(nub, "running", &val) || val != 1 || disp0 < 0 ||
--- 
-2.56.0
-
-From 0a38505cff50b4c37e5f6303b6dd15d48705648b Mon Sep 17 00:00:00 2001
-From: TripleU <182648541+TripleU613@users.noreply.github.com>
-Date: Thu, 12 Nov 2026 23:55:40 -0500
-Subject: [PATCH 6/8] kboot: T6050: hand the J714s camera over on 27.2
-
-Add a J714s 27.2 (26B123) row to the T6050 camera table. The J714s identity
-of UniversalMac_27.2_26B123 loads Firmware/isp_bni/adc-nyx-sc7x.im4p (uuid
-889F5ADB-BDE7-3B93-A531-24587C4CF3D5), whose TEXT (0xc1c000) and DATA
-(0x13d0000) match the two segments the hand-off requires, as on 27.0 and
-27.3 beta 1. The sensor type (0x74) and the ADT segment-ranges are checked
-at boot as for every row, so a different ADT refuses the hand-off.
-
-Not booted: no J714s has run a 27.2 stub.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
----
- src/kboot.c | 10 +++++++++-
- 1 file changed, 9 insertions(+), 1 deletion(-)
-
-diff --git a/src/kboot.c b/src/kboot.c
-index 323b85ae..aee96a0e 100644
---- a/src/kboot.c
-+++ b/src/kboot.c
-@@ -9387,7 +9387,8 @@ t6050_isp_segments_valid(const struct adt_segment_ranges *seg, u32 len, u64 ram,
-  * snapshot physical addresses. The kernel allocates the small main-memory
-  * tail and owns all power, DART and firmware-start operations. J716c (0x75)
-  * and J714s (0x74) on 27.0, K114c (0xb9) on 27.3 beta and K116s (0xbc) on
-- * 27.2 use the same two segment names; so does the J714s on 27.3 beta 1.
-+ * 27.2 use the same two segment names; so does the J714s on 27.3 beta 1 and
-+ * (from its IPSW) on 27.2.
-  */
- __attribute__((section(".init.t6050_isp"))) static int t6050_isp_add_mem_region(uint32_t phandle,
-                                                                                 const char *name)
-@@ -9414,6 +9415,13 @@ static const struct {
-      * type and the same two segments (TEXT 0xc1c000, DATA 0x13d0000 at remap 0x10000000000).
-      */
-     {"apple,j714s", 0x74, V27_3B},
-+    /*
-+     * J714s on the 27.2 stub (26B123): the J714s identity's ISP firmware, isp_bni/adc-nyx-sc7x
-+     * (uuid 889F5ADB-BDE7-3B93-A531-24587C4CF3D5), has 27.0's TEXT 0xc1c000 and DATA 0x13d0000
-+     * (read from the IPSW). The sensor type and the ADT segments are checked at boot as for the
-+     * other rows; not booted yet.
-+     */
-+    {"apple,j714s", 0x74, V27_2},
-     /*
-      * K116s: ADT isp0 of 27.2 (26B8125). Firmware uuid 980F533B-34EA-3FBA-878C-809F6AF57345,
-      * the IPSW's isp_bni/adc-nyx-sck11pm; its K116 connection table has one FrontRGB IMX958.
--- 
-2.56.0
-
-From d206511226b06083a6e2e6ac9adfdbb7faa4f9e5 Mon Sep 17 00:00:00 2001
-From: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
-Date: Thu, 12 Nov 2026 21:37:36 -0500
-Subject: [PATCH 7/8] kboot: T6050: fill the ATC tunables of a fixed DP PHY too
-
-A T6050 ATC with no usb-drdN, such as the J714s's ATC3 that feeds the HDMI
-converter, is described as "apple,t6050-dp-phy" (a fixed four-lane DP PHY; see
-the binding's apple,combo-phy.yaml). t6050_setup_atc() only looked at
-"apple,t6050-combo-phy" nodes and required usb-drdN, so such a PHY probed with
-no tunables and failed with "missing or invalid apple,tunable-...".
-
-Walk "apple,t6050-dp-phy" nodes too. For them, skip the usb-drdN pairing and
-export only the first nine lists: axi2af, fabric, common-cfg, lioa, both lanes'
-RX clock and EQ, and auspll. atc-t6050-dp.c reads no CIO, USB2 or PIPE lists
-without mode-switch. Each list is still checked against its ADT bank (the DT
-reg must equal the ADT reg), as for the combo PHYs.
-
-Tested with the HDMI DT on FatBoy721's J714s (27.3): an HP E240c at 1920x1080@60.
-It was built on main d35655304e with omarchy-m5's upstream-27.3 Aura patches.
-
-Ported unchanged from FatBoy721/omarchy-m5 j714s-hdmi-upstream273 (060831d4f8) onto
-main 22b71758 + betizzel/omarchy-m5 patches/j714s-27.2/aura. Not tried on 27.2.
-
-Signed-off-by: FatBoy721 <203330788+FatBoy721@users.noreply.github.com>
----
- src/kboot_atc.c | 56 +++++++++++++++++++++++++++++++------------------
- 1 file changed, 36 insertions(+), 20 deletions(-)
-
-diff --git a/src/kboot_atc.c b/src/kboot_atc.c
-index a8ab9d94..e50c4cd4 100644
---- a/src/kboot_atc.c
-+++ b/src/kboot_atc.c
-@@ -1131,7 +1131,14 @@ static const struct t6050_atc_tunable t6050_atc_tunables[] = {
-     {"tunable_PIPE_HANDLER_DEFAULT", "apple,tunable-pipe-default", "pipehandler", 3, 0},
- };
- 
--static T6050_ATC int t6050_export_atc(void *dt, int node, u32 port)
-+/*
-+ * A fixed DisplayPort PHY ("apple,t6050-dp-phy": an ATC with no usb-drdN, as the
-+ * J714s's ATC3 that feeds the HDMI converter) takes the first T6050_ATC_DP_ONLY
-+ * lists only: no CIO, USB2 or PIPE. atc-t6050-dp.c skips the rest without mode-switch.
-+ */
-+#define T6050_ATC_DP_ONLY 9
-+
-+static T6050_ATC int t6050_export_atc(void *dt, int node, u32 port, bool dp_only)
- {
-     char path[24];
-     int trace[2][8], src[2], len, parent = fdt_parent_offset(dt, node);
-@@ -1139,20 +1146,24 @@ static T6050_ATC int t6050_export_atc(void *dt, int node, u32 port)
- 
-     if (parent < 0 || fdt_address_cells(dt, parent) != 2 || fdt_size_cells(dt, parent) != 2)
-         return -1;
--    for (int i = 0; i < 2; i++) {
-+    for (int i = 0; i < (dp_only ? 1 : 2); i++) {
-         snprintf(path, sizeof(path), i ? "/arm-io/usb-drd%u" : "/arm-io/atc-phy%u", port);
-         src[i] = adt_path_offset_trace(adt, path, trace[i]);
-         if (src[i] < 0)
-             return -1;
-     }
--    /* usb-drdN must be the controller of atc-phyN */
--    const u32 *phandle = adt_getprop(adt, src[0], "AAPL,phandle", &plen);
--    const u32 *phy = adt_getprop(adt, src[1], "atc-phy-parent", &dlen);
--    if (!adt_is_compatible_at(adt, src[0], "atc-phy,t6050", 0) || !phandle || !phy || plen != 4 ||
--        dlen != 4 || *phandle != *phy)
-+    if (!adt_is_compatible_at(adt, src[0], "atc-phy,t6050", 0))
-         return -1;
-+    if (!dp_only) {
-+        /* usb-drdN must be the controller of atc-phyN */
-+        const u32 *phandle = adt_getprop(adt, src[0], "AAPL,phandle", &plen);
-+        const u32 *phy = adt_getprop(adt, src[1], "atc-phy-parent", &dlen);
-+        if (!phandle || !phy || plen != 4 || dlen != 4 || *phandle != *phy)
-+            return -1;
-+    }
- 
--    for (size_t i = 0; i < ARRAY_SIZE(t6050_atc_tunables); i++) {
-+    size_t count = dp_only ? T6050_ATC_DP_ONLY : ARRAY_SIZE(t6050_atc_tunables);
-+    for (size_t i = 0; i < count; i++) {
-         const struct t6050_atc_tunable *t = &t6050_atc_tunables[i];
-         bool drd = i == ARRAY_SIZE(t6050_atc_tunables) - 1;
-         int index = fdt_stringlist_search(dt, node, "reg-names", t->res);
-@@ -1183,21 +1194,26 @@ static T6050_ATC_INIT void t6050_clear_atc(void *dt, int node)
- /* All or nothing per port; on failure the PHY is left without tunables, as before. */
- static T6050_ATC_INIT void t6050_setup_atc(void *dt)
- {
--    int node = -1;
-+    static const char *const compat[] = {"apple,t6050-combo-phy", "apple,t6050-dp-phy"};
- 
--    while ((node = fdt_node_offset_by_compatible(dt, node, "apple,t6050-combo-phy")) >= 0) {
--        int len;
--        const fdt32_t *index = fdt_getprop(dt, node, "apple,port-index", &len);
--        u32 port = index && len == 4 ? fdt32_ld(index) : 0;
-+    for (size_t c = 0; c < ARRAY_SIZE(compat); c++) {
-+        int node = -1;
- 
--        /* Port 0 carries aura's debug link: never describe it */
--        if (!port || port > 5)
--            continue;
--        t6050_clear_atc(dt, node);
--        bool ok = !t6050_export_atc(dt, node, port);
--        if (!ok)
-+        while ((node = fdt_node_offset_by_compatible(dt, node, compat[c])) >= 0) {
-+            int len;
-+            const fdt32_t *index = fdt_getprop(dt, node, "apple,port-index", &len);
-+            u32 port = index && len == 4 ? fdt32_ld(index) : 0;
-+
-+            /* Port 0 carries aura's debug link: never describe it */
-+            if (!port || port > 5)
-+                continue;
-             t6050_clear_atc(dt, node);
--        printf("FDT: T6050 ATC%u tunables %s\n", port, ok ? "copied" : "unavailable");
-+            bool ok = !t6050_export_atc(dt, node, port, c == 1);
-+            if (!ok)
-+                t6050_clear_atc(dt, node);
-+            printf("FDT: T6050 ATC%u%s tunables %s\n", port, c ? " (DP)" : "",
-+                   ok ? "copied" : "unavailable");
-+        }
-     }
- }
- 
--- 
-2.56.0
-
-From 7d00076120b9597c1e9374a79f95295fbe8d0efb Mon Sep 17 00:00:00 2001
-From: Jens Axboe <axboe@kernel.dk>
-Date: Fri, 13 Nov 2026 07:07:18 -0700
-Subject: [PATCH 8/8] kboot: T6050: hand the K116s internal panel off on 27.2
-
-The T6050 internal display handoff is refused on any OS firmware but
-27.0 ("OS firmware 27.2 is not 27.0"), and pins the one DCP image that
-27.0 loads. Everything else it publishes is read from the ADT.
-
-Make the pinned image a table keyed by OS firmware and add the image
-the K116s (16" M5 Pro, OLED) runs on the 27.2 stub (26B8125),
-3D6C8857-E6F1-3D2E-9DFF-587028AE0C6E. The 27.0 entry is unchanged.
-
-On 27.2 only the internal panel is handed off. The external engines
-run the same image there and pass t6050_ext_one(), but with the K116s
-device tree dcpext0 then waits for a dependency that never comes and
-holds the display subsystem back by 16 s, so they stay with iBoot until
-that is sorted out. A per-image flag keeps them on 27.0.
-
-Signed-off-by: Jens Axboe <axboe@kernel.dk>
-(cherry picked from commit 023eb3a01a61c4c6c906709c8436092f111d3108)
-
-[Adapted for betizzel/omarchy-m5 by chrisohearn, for the K114s, whose
-ADT names the same 26B8125 image on dcp and on all four dcpext. aura
-#226 merged upstream as 6ba9efc9; this is it on aura 22b71758 plus this
-series' 0001-0007, where 0005 already admits 27.2, publishes compat
-<27 2 0> and pins the J714s 26B123 image C51FB0C8-..., and 0001 leaves
-27.3 beta 1 unpinned.
-
-Taken from #226: the pin table with its per-image ext flag, the
-26B8125 row (internal panel only), the t6050.ext field and the
-internal-only branch in t6050_handoff(), and V27_2 in the host test
-stub.
-
-Changed: the table also holds the 27.0 row and the J714s 27.2 row,
-both with the external engines handed off, as before. 0005's
-T6050_DCP_UUID and T6050_DCP_UUID_272 defines, its gate, its
-pin-by-firmware choice and its refusal messages are kept, so 27.0,
-the J714s on 26B123 and 27.3 beta 1 take the same path and log the
-same lines as before; the table only admits the second 27.2 image and
-gives its ext flag. The host test stub also gets V27_3B, which 0001
-compares against, so the host tests build on this series. Not booted
-in this form.]
----
- src/kboot_display_handoff.c         | 35 +++++++++++++++++++++++++++--
- tests/t8122_display_host/firmware.h |  2 ++
- 2 files changed, 35 insertions(+), 2 deletions(-)
-
-diff --git a/src/kboot_display_handoff.c b/src/kboot_display_handoff.c
-index 4e7cc77b..4f7bd7fd 100644
---- a/src/kboot_display_handoff.c
-+++ b/src/kboot_display_handoff.c
-@@ -3247,9 +3247,27 @@ static bool dcp6_dt_describes(void *dt)
-  * UUID (at 0x10f8608, after the 0x10f8000 fileset) sits at 0x1114608 in 26B123, and its UUID
-  * appears at the same five places in the payload as 27.0's does. A J714s whose 27.2 ADT names
-  * another image keeps simpledrm, and Aura's log says which UUID it named.
-+ *
-+ * 27.2 has a second restore image, 26B8125, the K114 and K116 one, with another DCP image:
-+ * 3D6C8857-.... The K116s runs it (aura #226), and so does the K114s, on dcp and on all four
-+ * dcpext. So the pins are a table keyed by OS firmware, as in aura #226. With that image only the
-+ * internal panel is handed off: with the K116s device tree dcpext0 waits for a dependency that
-+ * never comes and holds the display subsystem back by 16 s (aura #226), so a per-image flag keeps
-+ * the external engines with iBoot. The J714s row and the 27.0 row hand them off as before.
-  */
- #define T6050_DCP_UUID     "64863924-B56B-3E32-87FE-038677F52709"
- #define T6050_DCP_UUID_272 "C51FB0C8-C45D-39B0-85BC-520E600FC950"
-+static const struct {
-+    u32 os_fw;
-+    char uuid[37];
-+    bool ext; /* also hand off the external display engines running this image */
-+} t6050_images[] = {
-+    {V27_0, T6050_DCP_UUID, true},
-+    /* J714s (14" M5 Pro), 26B123 */
-+    {V27_2, T6050_DCP_UUID_272, true},
-+    /* K114s and K116s (14" and 16" M5 Pro, OLED), 26B8125: the internal panel only */
-+    {V27_2, "3D6C8857-E6F1-3D2E-9DFF-587028AE0C6E", false},
-+};
- #define T6050_NDISP     5       /* disp0 reg[0..4] are the dcp's disp-0..disp-4 */
- #define T6050_BW_BASE   0x20000 /* bandwidth agent 0's scratch in the PMC metadata */
- #define T6050_BW_STRIDE 0x4000
-@@ -3273,6 +3291,7 @@ static struct {
-     const char *gamut;
-     char uuid[40];
-     const struct fw_version_info *compat;
-+    bool ext;
- } t6050;
- 
- static const struct fw_version_info t6050_compat_27_3 = {V27_3B, "27.3", {27, 3, 0}, 3, "compat"};
-@@ -3336,7 +3355,15 @@ static T6050_INIT int t6050_check_adt(void)
-     const char *pin = os_firmware.version == V27_0   ? T6050_DCP_UUID
-                       : os_firmware.version == V27_2 ? T6050_DCP_UUID_272
-                                                      : NULL;
--    if (!dcp6_is_uuid(uuid, len) || len > sizeof(t6050.uuid) || (pin && strcmp(uuid, pin)))
-+    /* 27.3 beta 1 is not pinned: any well-formed UUID, external engines included */
-+    bool known = !pin;
-+    t6050.ext = !pin;
-+    for (size_t i = 0; pin && dcp6_is_uuid(uuid, len) && i < ARRAY_SIZE(t6050_images); i++)
-+        if (os_firmware.version == t6050_images[i].os_fw && !strcmp(uuid, t6050_images[i].uuid)) {
-+            known = true;
-+            t6050.ext = t6050_images[i].ext;
-+        }
-+    if (!dcp6_is_uuid(uuid, len) || len > sizeof(t6050.uuid) || !known)
-         bail("DCP image %s is not %s\n", dcp6_is_uuid(uuid, len) ? uuid : "(none)",
-              pin ? pin : "a UUID");
-     strcpy(t6050.uuid, uuid);
-@@ -3737,7 +3764,11 @@ static T6050_TEXT void t6050_handoff(void *dt)
-             dlog("internal display handed off: firmware %s, bw-scratch 0x%lx+0x%x, %u clock(s), "
-                  "%u nits\n",
-                  os_firmware.string, t6050.pmc, t6050.bw_offset, t6050.nclk, t6050.nits);
--            t6050_ext_handoff(dt);
-+            if (t6050.ext)
-+                t6050_ext_handoff(dt);
-+            else
-+                dlog("external display engines not handed off on firmware %s\n",
-+                     os_firmware.string);
-             return;
-         }
-     }
-diff --git a/tests/t8122_display_host/firmware.h b/tests/t8122_display_host/firmware.h
-index 3ae2cfe8..8afa6024 100644
---- a/tests/t8122_display_host/firmware.h
-+++ b/tests/t8122_display_host/firmware.h
-@@ -12,6 +12,8 @@ enum fw_version {
-     V26_6_2 = 102,
-     V26_7 = 103,
-     V27_0 = 104,
-+    V27_2 = 105,
-+    V27_3B = 106,
- };
- struct fw_version_info {
-     enum fw_version version;
+diff --git a/src/kboot_gpu.c b/src/kboot_gpu.c
+index 5b972cc9..3ea558b5 100644
+--- a/src/kboot_gpu.c
++++ b/src/kboot_gpu.c
+@@ -4513,7 +4513,7 @@ static const struct {
+         u32 text, fill[8][2]; /* fw-text's size, its boot-filled ranges */
+         u8 sha[32];
+         char name[8], gpu; /* G17<gpu> for the log */
+-    } build[6];
++    } build[7];
+ } t6050_gpu = {
+     /* The UAT ranges (base, size), then the bounds of both roles' __DATA and SRO */
+     {"gpu-region-base", "gpu-region-size", "gfx-shared-region-base", "gfx-shared-region-size",
+@@ -4597,6 +4597,26 @@ static const struct {
+        0x1f, 0x59, 0x91, 0xc1, 0xad, 0x8a, 0xfd, 0x5c, 0x07, 0xeb},
+       "26C5035",
+       'C'},
++     /*
++      * 26B123 (27.2) G17C, the M5 Max (J714c, whose device tree names the GPU apple,agx-g17s):
++      * the restore image's second GFX and GFX1 images (61B4CD74 / D93B638C), 26B123's record
++      * offsets, digest computed from the IPSW with the method that reproduces the G17S 26B123
++      * and G17C 26C5035r rows above
++      */
++     {T6050_GPU_TEXT,
++      {{0x224, 4},
++       {0x23c, 8},
++       {0x49764, 0x740},
++       {0x49ea4, 0x231},
++       {0x50224, 4},
++       {0x5023c, 8},
++       {0x9d1ec, 0x740},
++       {0x9d92c, 0x231}},
++      {0x66, 0x48, 0xec, 0xe7, 0xe8, 0xc6, 0xb7, 0xb8, 0x28, 0x44, 0x36,
++       0x8f, 0x0e, 0x07, 0x5a, 0x21, 0x80, 0xa0, 0x8c, 0xa3, 0x5f, 0xee,
++       0xd0, 0xb6, 0xe3, 0xf5, 0x48, 0x71, 0x0d, 0x4d, 0xdb, 0x81},
++      "26B123",
++      'C'},
+      /* 26A428 (27.0) G17D, J775D: Linux's hw/t6050.rs CONFIG_ULTRA */
+      {T6050_GPU_TEXT_D,
+       {{0x224, 4},
 -- 
 2.56.1
 
