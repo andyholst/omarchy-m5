@@ -1,6 +1,6 @@
 pkgname=omarchy-aurora-firmware
 pkgver=20261014.j714s16
-pkgrel=4
+pkgrel=5
 pkgdesc='Order Apple peripheral admission after device firmware extraction'
 arch=('aarch64')
 groups=('omarchy-platform-apple-silicon')
@@ -22,8 +22,8 @@ source=(aurora-firmware-order.conf aurora-peripheral-firmware.sh
         90-aurora-rt-uclamp.conf
         # DCP two-card Hyprland session (rolotrealanis98's J716s daily session)
         aurora-m5-display-env start-hyprland-m5 60-aurora-m5-display.conf
-        # J714 UCM: aurora-silicon/alsa-ucm-conf-asahi #10 (edimoldovan, merged, 401a49d4f7ee); busy-card discovery: kazuhidet
-        ucm-macaudio-j714.conf ucm-macaudio-hifi-j714.conf ucm-aop-j714.conf wireplumber-81-aurora-busy-discovery.conf
+        # Busy-card discovery: kazuhidet (the J714 UCM profiles are alsa-ucm-conf-aurora's since 10.aurora4)
+        wireplumber-81-aurora-busy-discovery.conf
         # J714s: speakerguardd v2 at boot once it qualifies, the camera's tuning. The panel VRR switch
         # (aurora-m5-vrr.conf) is gone from j714s15: VRR crashed the K114s DCP on 27.2 (#25), unproven on 27.2 elsewhere
         70-aurora-speaker-upgrade-auto.conf aurora-j714s-camera-setfile aurora-j714s-camera-setfile.service
@@ -36,8 +36,6 @@ source=(aurora-firmware-order.conf aurora-peripheral-firmware.sh
         nm-zz-j714s-wifi-powersave.conf
         # s2idle stays the default (pkgrel 4): the PMP does not come back from deep sleep yet (#3419)
         j714s-mem-sleep-s2idle.conf
-        # The video decoder's v5-t2 firmware (MIT), built from source; avd-fw 0.1 has up to v5-t1
-        "avd-fw::git+https://github.com/aurora-silicon/avd-fw.git#commit=ea3a65cc9c0c41907e6ad2714b813e4be6858485"
         # liblzfse (BSD-3-Clause), for apfs_ro: macOS keeps many System files LZFSE-compressed; not in Arch Linux ARM
         "lzfse::git+https://github.com/lzfse/lzfse.git#commit=e634ca58b4821d9f3d560cdc6df5dec02ffc93fd")
 sha256sums=('e2d6d6008bfde44ba871da2fcaae22b409d52ea8695fcf672bc3b06d786f823e'
@@ -58,9 +56,6 @@ sha256sums=('e2d6d6008bfde44ba871da2fcaae22b409d52ea8695fcf672bc3b06d786f823e'
             'e50f077b2735b8b7a28bdd165bbea3e731080c998f52e43ad69442f87adc5c73'
             'a40a72344fd5fad870900a5f92c9793bce4eab5467e206f1d5f6ccf2a2a09b18'
             '1edefd658763c198fa174535b11ae6b7796d5e6c223b18226ce8d25092556ead'
-            '261c62b4a9e920fb7b7f040e34139bf8de4092fe421d1ec174529c6fdb80c091'
-            'd673d2abd77efecc1ec39dacd0434baf6caea4c01214b8e4b8befc6afc3a6ab6'
-            '66c1da54fb834923d3a42c08c04d74758778356417e1edbb191af131a4911483'
             'c9e54f1e1d5938e47ad047599b4306c767c800a92fe52c0b35985f0f4d7647f1'
             '5c1c020ca387fb1338f495354e06c28e20c01ea96336588ef37bb4e180d41f5f'
             '52ed437db809ed363b03da071d959b59c53d30688b64187adf3f66f7c9dcbbd9'
@@ -72,11 +67,8 @@ sha256sums=('e2d6d6008bfde44ba871da2fcaae22b409d52ea8695fcf672bc3b06d786f823e'
             '14422297991f6055ec06fdb60680123a98895de172f4b2f6df615fa51e029240'
             '76a8fdb970b551e99de18453805065fd921d4166df8b9f7b9bb2a9a52c2062a7'
             'fe19d81721195c038f21c16e54f58522ea075a28284563b2b9312c1d8f100ccb'
-            'SKIP'
             'SKIP')
 build() {
-  # AVD_VER/AVD_TIER as the J714s ADT's avd0 reports them (avd-version 5, tier 2)
-  make -C avd-fw AVD_VER=5 AVD_TIER=2
   # The library alone (no lzfse tool): what apfs_ro loads through AURORA_LZFSE_LIB
   ${CC:-cc} $CFLAGS -fPIC -shared -Wl,-soname,liblzfse.so.1 $LDFLAGS -o liblzfse.so.1 \
     lzfse/src/lzfse_{decode,decode_base,encode,encode_base,fse}.c lzfse/src/lzvn_{decode_base,encode_base}.c
@@ -85,7 +77,10 @@ build() {
 package() {
   # These services run on the target system; packaging only installs files.
   depends=('bash' 'iw' 'kmod' 'omarchy-mac-boot' 'wireless-regdb' 'linux-aurora>=7.1.12.aurora5'
-           'libva-v4l2_request-avd>=1.3.r11.r169.gc653eaa-2')
+           'libva-v4l2_request-avd>=1.3.r11.r169.gc653eaa-2'
+           # pkgrel 5: these now ship the J714 UCM profiles and avd-fw v5-t2 we carried, and two
+           # owners of one file stop `omarchy update`, so ours are gone
+           'alsa-ucm-conf-aurora>=10.aurora4' 'avd-fw>=0.2.aurora4')
   install -Dm644 aurora-firmware-order.conf "$pkgdir/usr/lib/modprobe.d/aurora-firmware-order.conf"
   install -Dm755 aurora-peripheral-firmware.sh "$pkgdir/usr/lib/omarchy/initcpio/aurora-peripheral-firmware.sh"
   install -Dm644 aurora-peripheral-firmware.service "$pkgdir/usr/lib/systemd/system/aurora-peripheral-firmware.service"
@@ -128,16 +123,12 @@ package() {
   ln -s /usr/lib/omarchy-aurora/aurora-m5-display-env "$pkgdir/usr/lib/systemd/user-environment-generators/60-aurora-m5-display"
   install -Dm644 60-aurora-m5-display.conf "$pkgdir/etc/sddm.conf.d/60-aurora-m5-display.conf"
 
-  # Speakers, headphone jack and microphones in PipeWire. The J714 UCM profiles are edimoldovan's
-  # (aurora-silicon/alsa-ucm-conf-asahi #10, merged after alsa-ucm-conf-aurora 10.aurora3 was built;
-  # drop them when that package carries them). The J714 profile takes the laptop HiFi verb from
-  # omarchy-j714/HiFi.conf, upstream's (96b3206) with the speakerguardd v2 condition: no Speaker
-  # device while /run/speakerguardd-graph/speakerguardd-owns-speakers exists, so the raw speaker PCM
-  # is v2's alone. The busy-card discovery is kazuhidet's (J713): without it PipeWire skips the
-  # speaker card while a daemon holds its sense PCM.
-  install -Dm644 ucm-macaudio-j714.conf "$pkgdir/usr/share/alsa/ucm2/conf.d/macaudio/MacBook Pro J714.conf"
-  install -Dm644 ucm-macaudio-hifi-j714.conf "$pkgdir/usr/share/alsa/ucm2/conf.d/macaudio/omarchy-j714/HiFi.conf"
-  install -Dm644 ucm-aop-j714.conf "$pkgdir/usr/share/alsa/ucm2/conf.d/t8140-aop-audio/MacBook Pro J714 AOP Audio.conf"
+  # Speakers, headphone jack and microphones in PipeWire. The J714 UCM profiles (edimoldovan's
+  # aurora-silicon/alsa-ucm-conf-asahi #10, with the speakerguardd v2 condition: no Speaker device
+  # while /run/speakerguardd-graph/speakerguardd-owns-speakers exists) come from alsa-ucm-conf-aurora
+  # 10.aurora4; its laptops/HiFi.conf is byte for byte the omarchy-j714/HiFi.conf we shipped until
+  # pkgrel 4. The busy-card discovery is kazuhidet's (J713): without it PipeWire skips the speaker
+  # card while a daemon holds its sense PCM.
   install -Dm644 wireplumber-81-aurora-busy-discovery.conf "$pkgdir/usr/share/wireplumber/wireplumber.conf.d/81-aurora-busy-discovery.conf"
 
   # The speakers move to speakerguardd v2 on their own: aurora-speaker-upgrade's boot unit, enabled
@@ -184,8 +175,5 @@ package() {
   install -Dm755 liblzfse.so.1 "$pkgdir/usr/lib/omarchy-aurora/liblzfse.so.1"
   install -Dm644 lzfse/LICENSE "$pkgdir/usr/share/licenses/$pkgname/lzfse-LICENSE"
 
-  # Hardware video decode: the J714s decoder (linux-aurora-n1 0017, DjDeveloperr's #1577) runs
-  # avd-fw v5-t2, which the image's avd-fw 0.1 does not ship (it ends at v5-t1).
-  install -Dm644 avd-fw/build/avd-fw-v5-t2.bin "$pkgdir/usr/lib/firmware/apple/avd-fw-v5-t2.bin"
-  install -Dm644 avd-fw/LICENSE "$pkgdir/usr/share/licenses/$pkgname/avd-fw-LICENSE"
+  # Hardware video decode (avd-fw v5-t2) comes from avd-fw 0.2.aurora4 (see depends).
 }

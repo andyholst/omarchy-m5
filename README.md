@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-<a href="https://github.com/betizzel/omarchy-m5/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/betizzel/omarchy-m5?style=for-the-badge&logo=github&color=7aa2f7&labelColor=1a1b26"></a> <a href="https://github.com/betizzel/omarchy-m5/watchers"><img alt="Watchers" src="https://img.shields.io/github/watchers/betizzel/omarchy-m5?style=for-the-badge&logo=github&color=bb9af7&labelColor=1a1b26"></a> <a href="tools/update-source/README.md"><img alt="omarchy update: signed repo" src="https://img.shields.io/badge/omarchy%20update-signed%20repo-9ece6a?style=for-the-badge&labelColor=1a1b26"></a> <a href="docs/news.md"><img alt="Kernel v272-27" src="https://img.shields.io/badge/kernel-v272--27-bb9af7?style=for-the-badge&labelColor=1a1b26"></a> <a href="https://github.com/betizzel/omarchy-m5/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/betizzel/omarchy-m5?include_prereleases&filter=omarchy-j714s-*&style=for-the-badge&color=7aa2f7&labelColor=1a1b26&label=image"></a> <a href="https://github.com/betizzel/omarchy-m5/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/betizzel/omarchy-m5?style=for-the-badge&color=e0af68&labelColor=1a1b26"></a> <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/betizzel/omarchy-m5?style=for-the-badge&color=7dcfff&labelColor=1a1b26"></a>
+<a href="https://github.com/betizzel/omarchy-m5/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/betizzel/omarchy-m5?style=for-the-badge&logo=github&color=7aa2f7&labelColor=1a1b26"></a> <a href="https://github.com/betizzel/omarchy-m5/watchers"><img alt="Watchers" src="https://img.shields.io/github/watchers/betizzel/omarchy-m5?style=for-the-badge&logo=github&color=bb9af7&labelColor=1a1b26"></a> <a href="tools/update-source/README.md"><img alt="omarchy update: signed repo" src="https://img.shields.io/badge/omarchy%20update-signed%20repo-9ece6a?style=for-the-badge&labelColor=1a1b26"></a> <a href="docs/news.md"><img alt="Kernel v272-28" src="https://img.shields.io/badge/kernel-v272--28-bb9af7?style=for-the-badge&labelColor=1a1b26"></a> <a href="https://github.com/betizzel/omarchy-m5/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/betizzel/omarchy-m5?include_prereleases&filter=omarchy-j714s-*&style=for-the-badge&color=7aa2f7&labelColor=1a1b26&label=image"></a> <a href="https://github.com/betizzel/omarchy-m5/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/betizzel/omarchy-m5?style=for-the-badge&color=e0af68&labelColor=1a1b26"></a> <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/betizzel/omarchy-m5?style=for-the-badge&color=7dcfff&labelColor=1a1b26"></a>
 </p>
 
 <p align="center">
@@ -42,12 +42,14 @@ Turned it on before 2026-11-27? Run `bash enable` once more to get the GPU drive
 
 | | |
 | --- | --- |
-| **GPU acceleration** | OpenGL 4.6 and Vulkan 1.4 on the M5 Pro's GPU; the desktop renders on it (glmark2 3003 against 89) |
+| **System level cache** | on for the first time (Aura #549): GPU memory bandwidth 1.2 to 1.6 times higher in tully-8888's measurements, level with macOS |
+| **GPU** | Mesa a6853addcd0 (Chromium's slow GL fixed); the boot loader fills the M5 Pro's GPU operating points (Aura #534) |
 | **Microphones** | about 17 dB louder, from Isaac-Duarte's fix |
 | **Wi-Fi power save** | on by default, about -0.35 W (erikwb's measurement) |
-| **Kernel v272-27** | speaker protection reads each amplifier's own sense signal through audio restarts (Erik Bourget's #3084); the left-front port gets its pin back; the camera's green indicator (best effort); deep sleep off on the 15-core M5 Pro until its wake is fixed |
+| **Kernel v272-28** | on current upstream (16 patches left); USB UAS for fast external drives and uinput for Bluetooth media keys (tully-8888) |
+| **`omarchy update` fixed** | firmware j714s16-5 stops shipping three files upstream now carries, which stopped updates with "conflicting files" |
 
-All of it through `omarchy update`; kernel v272-27 since 2026-11-29. Earlier releases: [what's new](docs/news.md).
+All of it through `omarchy update`; kernel v272-28 and Aura aurora25 since 2026-12-02. Earlier releases: [what's new](docs/news.md).
 
 <p align="center"><img src="assets/status.svg" alt="What works on our J714s" width="100%"></p>
 

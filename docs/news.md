@@ -2,6 +2,16 @@
 
 Newest first. The full work notes are in [work/](work/).
 
+**2026-12-02, through `omarchy update`:** **`omarchy update` works again.** Upstream's `alsa-ucm-conf-aurora
+10.aurora4` and `avd-fw 0.2.aurora4` now ship the J714 audio profiles and the video decoder's v5-t2 firmware that our
+`omarchy-aurora-firmware` carried, and two owners of one file stop the whole update ("conflicting files"). Firmware
+j714s16-5 drops ours and depends on theirs; upstream's J714 speaker profile is byte for byte the one we shipped, with the
+speakerguardd v2 condition. Also out: **kernel v272-28** (current upstream, 16 patches; USB UAS and uinput from tully-8888's
+report), **Aura aurora25** (the boot loader, on current upstream: the **system level cache** is on for the first time,
+Aura #549, and the GPU operating points come from the ADT, Aura #534; 3 patches left of 11) and **Mesa a6853addcd0**
+(Chromium's slow GL fixed, aurora-silicon/mesa #1300). Booted on our J714s: no failed units, cache on 16 planes, GPU
+operating points filled, desktop on the GPU, Wi-Fi, speakers with speakerguardd v2, camera, Touch ID, s2idle sleep and wake.
+
 **2026-11-29, through `omarchy update`:** **kernel v272-27** and **aurora-sep 1.17-3**. Speaker protection now reads
 each amplifier's own sense signal through PipeWire restarts (Erik Bourget's aurora-silicon/linux #3084, backported in
 [#35](https://github.com/betizzel/omarchy-m5/pull/35)); before it, a restart could leave the protection modelling the
