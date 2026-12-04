@@ -121,6 +121,12 @@ the laptop updates from betizzel's signed `[omarchy-m5]` pacman repo via `omarch
 - **Is something new?** `pacman -Qu | grep -v '\[ignored\]'` must be empty for the
   M5 packages; `[ignored]` lines for `omarchy`, `omarchy-settings`, `omarchy-mac`,
   `omarchy-mac-boot` and `uboot-aurora` are intentional pins.
+- **Before a kernel update:** `df -h /boot/efi` — the ESP is 80% full and the J714s has
+  no free-space guard, so a kernel update needs ~82 MB of headroom (runbook §4).
+- **Spotting new upstream work:** `tools/watch/watch.sh`, or Watch → Releases on the
+  upstream repo.
+- **If an update stops:** `/tmp/omarchy-update.log` has the real error; the two known
+  classes and their fixes are in runbook §5.
 - **Re-run `bash enable`** only when upstream's notes say "turned it on before <date>?
   run enable once more", or when `pacman -Sl omarchy-m5` lists a package still in
   `IgnorePkg`. It is idempotent.

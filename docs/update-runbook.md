@@ -107,7 +107,13 @@ omarchy update
 Run it **interactively**. The nightly `omarchy-update.timer` runs
 `omarchy update -y` as your user, and the script's first action is `sudo true`, so
 without a TTY it dies with `sudo: a password is required` unless a passwordless
-window happens to be open (see §7).
+window happens to be open (see §9).
+
+Never bypass the wrapper: a direct `pacman -Syu` is refused by
+`omarchy-update-pacman-guard`. The wrapper is also what takes the snapshot, applies
+migrations, updates AUR and mise, and runs the `update-verify` boot check, so a raw
+`pacman -Syu` would skip all of it. Read-only diagnosis (`pacman -Qu`,
+`pacman -Syu --print`) is fine; installing is not.
 
 Good output to look for:
 
@@ -125,7 +131,72 @@ journalctl -b -p err --no-pager | tail     # expect nothing striking
 cat /sys/class/drm/card*/device/uevent | grep -E 'DRIVER|COMPATIBLE_0'   # DRIVER=aurora, apple,agx-g17s
 ```
 
-## 4. When to re-run `bash enable`
+### Staying notified between checks
+
+- `tools/watch/watch.sh` (in this repo, needs `gh` logged in) prints every watched M5
+  upstream branch whose head moved since the last run: `aurora-silicon/linux`,
+  `aurora-silicon/aura`, `aurora-silicon/mesa`, the omacom repos, the other M5 owners'
+  forks, plus open T6050/J714 pull requests. The first run only records state.
+- GitHub: Watch → Custom → **Releases** on `betizzel/omarchy-m5`, or the feed
+  `https://github.com/betizzel/omarchy-m5/releases.atom`.
+- `docs/news.md` is the human-written "what shipped" list; `docs/todo.md` says what is
+  being worked on next (next kernel re-pin, next loader, camera indicator).
+
+## 4. Space on the ESP — the failure that looks like nothing
+
+`/boot/efi` is a fixed 500 MB partition and it holds more than the kernel: one unified
+image (`EFI/Linux/omarchy_linux-aurora.efi`, ~82 MB), a copy of the previous one under
+`<machine-id>/limine_history/` (~82 MB), `asahi/all_firmware.tar.gz` (~59 MB),
+`vendorfw/firmware.tar` + `.cpio` (~56 MB each), the Asahi kernelcache (~33 MB), and
+m1n1 stage 1/2 (~40 MB, including `.old` copies).
+
+```sh
+df -h /boot/efi                    # J714s on 2026-12-04: 499M, 399M used, 101M free (80%)
+sudo -n du -sh /boot/efi/* | sort -h
+```
+
+A kernel update writes the new UKI *before* the old entry is retired, so it needs ~82 MB
+free on top of what is already there. At 80% used that is one update of headroom — and
+the K114s free-space hook (`01-omarchy-m5-esp-space.hook`) is a **no-op on the J714s**,
+so nothing stops the transaction: it fails late, in mkinitcpio or the Limine deploy,
+after the packages are already installed.
+
+Guard rails:
+
+- Keep `LIMIT_USAGE_PERCENT` in `/etc/limine-snapper-sync.conf` at `50` (it is `85` on
+  this install). That stops snapshot entries from eating the ESP; upstream gives the
+  same advice to anyone keeping a fallback kernel.
+- Check `df -h /boot/efi` before an update that moves the kernel, and after any update
+  that mentions boot files or the ESP.
+- Safe to reclaim: `m1n1/*.old` (~20 MB) once the current pair has booted fine, and
+  `<machine-id>/limine_history/` copies you no longer want to roll back to.
+  **Never** delete `EFI/Linux/omarchy_linux-aurora.efi`, `m1n1/boot*.bin`, `asahi/`,
+  `vendorfw/` or `aurora/stage1-*`.
+
+## 5. If the update stops
+
+Read the real error, not the wrapper's summary — `/tmp/omarchy-update.log` keeps the
+full transcript, and these reproduce it read-only:
+
+```sh
+sudo -n pacman -Syu --print        # resolves and prints the genuine conflict
+sudo -n pacman -Syu -w             # download-only, same resolution
+```
+
+- **`could not satisfy dependencies` / `installing X breaks dependency 'libY.so=N'`** —
+  a served package is still pinned, or `pacman.conf` lost the repo line, so the stock
+  stack upgraded under a custom build. Re-run `bash enable` (§6); do not hand-edit
+  `IgnorePkg`.
+- **`failed to commit transaction (conflicting files)`** — two packages own the same
+  path, historically the J714 UCM profiles and `avd-fw-v5-t2.bin`. Fixed in firmware
+  `j714s16-5`; if it returns, check `pacman -Q omarchy-aurora-firmware` is at least that
+  version and report it (issue #40 was this exact class).
+- **`sudo: a password is required`** — the nightly timer, not a package problem (§9).
+- **Boot or ESP errors after the packages installed** — §4, then
+  `sudo -n omarchy-apple-silicon-boot-check --boot-chain`; the previous kernel is still
+  selectable in the Limine menu, and §10 has the rollback.
+
+## 6. When to re-run `bash enable`
 
 `enable` is idempotent: it re-adds the signing key, rewrites the `Include` above
 `[omarchy]`, recomputes `IgnorePkg` (keeps your extra pins, drops the served
@@ -161,7 +232,7 @@ diff -q ~/.config/omarchy/hooks/pre-refresh-pacman.d/omarchy-m5.script \
   /tmp/enable && echo "hook is current"
 ```
 
-## 5. Keeping THIS fork in sync with upstream main
+## 7. Keeping THIS fork in sync with upstream main
 
 Because this fork now carries local commits (these notes plus the README pointer),
 `main` is `upstream/main + 2 doc commits`. Sync with a merge, never a hard reset:
@@ -187,7 +258,7 @@ Rules of thumb:
 - Syncing the fork is for reading/building only. It does not update the laptop, and
   a stale fork cannot hold back any package.
 
-## 6. When to leave `[omarchy-m5]` for the official channel
+## 8. When to leave `[omarchy-m5]` for the official channel
 
 The repo's stated goal is to disappear: it carries M5/J714s work until the patches
 land upstream, then drops its copy. Switch when **all** of these hold:
@@ -220,7 +291,7 @@ because the m5 repo only ships Mesa builds booted on a J714s and repo order make
 older build win. Do not force `pacman -S omarchy/mesa-aurora` to "catch up" unless you
 are willing to be the tester.
 
-## 7. The nightly timer
+## 9. The nightly timer
 
 `omarchy-update.service` (00:03 daily) fails with `sudo: a password is required`
 unless a passwordless window is open. `omarchy-sudo-passwordless` grants one for
@@ -236,7 +307,7 @@ Options:
 
 Check: `systemctl status omarchy-update.service --no-pager -l`.
 
-## 8. Rollback
+## 10. Rollback
 
 - **Snapshot:** `limine-snapper-sync` snapshots before each update; pick the
   pre-update entry in Limine at boot. `limine-mkinitcpio-hook` keeps boot files in
@@ -251,7 +322,7 @@ Check: `systemctl status omarchy-update.service --no-pager -l`.
 - Never `pacman -Rdd` or force-install a non-J714s kernel — the boot guard hook is
   there to stop exactly that (see upstream issue #11).
 
-## 9. Do not "fix" these pins
+## 11. Do not "fix" these pins
 
 | Package | Why pinned |
 | --- | --- |
@@ -264,17 +335,19 @@ To move any of them deliberately, check `pacman -Qi <pkg>` for the J714s build, 
 snapshot, and expect the guard to refuse a non-J714s replacement — that refusal is the
 feature working.
 
-## 10. Quick pre-flight checklist
+## 12. Quick pre-flight checklist
 
 ```sh
 pacman -Q linux-aurora m1n1-aurora omarchy-aurora-firmware mesa-aurora hyprland-m5
 uname -r
 pacman -Qu | grep -v '\[ignored\]'
 grep -c 'omarchy-m5' /etc/pacman.conf
+df -h /boot/efi                            # keep >100M free before a kernel update
 sudo -n omarchy-apple-silicon-boot-check --boot-chain
 systemctl --failed --no-legend
 ```
 
 If those are clean: nothing to do. If `pacman -Qu` shows a served package, run
 `omarchy update`, reboot if the kernel, loader or firmware moved, then re-run the
-boot check.
+boot check. If `df -h /boot/efi` is near full, free space first (§4) — otherwise a
+kernel update installs its packages and then fails writing the new boot image.
