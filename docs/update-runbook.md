@@ -142,6 +142,34 @@ cat /sys/class/drm/card*/device/uevent | grep -E 'DRIVER|COMPATIBLE_0'   # DRIVE
 - `docs/news.md` is the human-written "what shipped" list; `docs/todo.md` says what is
   being worked on next (next kernel re-pin, next loader, camera indicator).
 
+### When upstream has it but you don't see it (repo shadowing)
+
+`[omarchy-m5]` is listed first, so a package it serves always wins — even when `[omarchy]`
+has a newer one. `pacman -Qu` cannot show that case: pacman only reports the best
+candidate, which is the m5 build. After M5 work merges upstream, the m5 repo usually
+republishes within days, but to see the gap now compare both repos explicitly:
+
+```sh
+for p in linux-aurora m1n1-aurora omarchy-aurora-firmware \
+         mesa-aurora vulkan-aurora aurora-sep hyprland-m5; do
+  printf '%-26s m5=%-46s omarchy=%s\n' "$p" \
+    "$(pacman -Si omarchy-m5/$p 2>/dev/null | awk '/^Version/{print $3}')" \
+    "$(pacman -Si omarchy/$p 2>/dev/null | awk '/^Version/{print $3}')"
+done
+```
+
+Reading it (2026-12-04 example): kernel/loader/firmware show a **higher** m5 version —
+nothing to do. Mesa shows `a6853addcd0` against the channel's newer `a47a8a6766b` — that
+is shadowing, not "up to date". An empty `omarchy=` column means the channel does not
+carry the package at all (`aurora-sep`, `hyprland-m5`).
+
+Options for a shadowed package, in order of preference: wait for the m5 republish (it
+rebases on upstream main, usually days); install the channel build explicitly
+(`sudo pacman -S omarchy/<pkg>`, snapshot first); or drop the repo (`enable --disable`,
+§8). **Never** do the explicit install for `linux-aurora`, `m1n1-aurora`,
+`omarchy-aurora-firmware` or `uboot-aurora` — those must stay J714s builds, and the boot
+guard will refuse the channel version anyway.
+
 ## 4. Space on the ESP — the failure that looks like nothing
 
 `/boot/efi` is a fixed 500 MB partition and it holds more than the kernel: one unified
@@ -292,6 +320,19 @@ Note the Mesa asymmetry while both are on: `[omarchy]` can serve a **newer**
 because the m5 repo only ships Mesa builds booted on a J714s and repo order makes its
 older build win. Do not force `pacman -S omarchy/mesa-aurora` to "catch up" unless you
 are willing to be the tester.
+
+What "landing upstream" does and does not change for you:
+
+- **Kernel and loader:** the m5 repo keeps rebasing on upstream main, so as the patches
+  merge you keep receiving J714s-tested rebuilds automatically — no action needed. Only
+  when the repo retires (README/news says so) does the official channel's build become
+  the one you want.
+- **Mesa/Vulkan:** the channel can be newer while the m5 build shadows it. You will not
+  see that in `pacman -Qu`; check with the loop in §3 and either wait, install the channel
+  package explicitly, or `--disable`.
+- **Nothing changes automatically.** An upstream merge does not rewrite `/etc/pacman.conf`:
+  `[omarchy-m5]` stays first, and its builds stay pinned-out of `IgnorePkg`, until you run
+  `bash /tmp/enable --disable`. That command is the switch, not the merge.
 
 ## 9. The nightly timer
 
