@@ -156,7 +156,9 @@ sudo -n du -sh /boot/efi/* | sort -h
 ```
 
 A kernel update writes the new UKI *before* the old entry is retired, so it needs ~82 MB
-free on top of what is already there. At 80% used that is one update of headroom — and
+free on top of what is already there. Measured 2026-12-04: the `limine_history` copy is
+byte-identical to the live UKI (same sha256 `6f7c0db8…`), i.e. 82 MB duplicated, so the
+ESP is 80% full with only ~101 MB of headroom — one kernel update's worth. And
 the K114s free-space hook (`01-omarchy-m5-esp-space.hook`) is a **no-op on the J714s**,
 so nothing stops the transaction: it fails late, in mkinitcpio or the Limine deploy,
 after the packages are already installed.
