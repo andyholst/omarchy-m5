@@ -107,6 +107,26 @@ pull request, and we drop our copy when it merges there.
 | [Help out (dev)](docs/dev.md) | building it yourself, patches, the watch script |
 | [Upstream](docs/upstream.md) · [Maintenance](docs/maintenance.md) · [History](docs/status-and-history.md) | the long notes |
 
+## My notes (fork)
+
+This fork is my read-only copy of the upstream repo; **it is not in the update path** —
+the laptop updates from betizzel's signed `[omarchy-m5]` pacman repo via `omarchy update`.
+
+- **Full runbook:** [docs/update-runbook.md](docs/update-runbook.md) — correct-setup
+  checks, how to spot a new kernel, when to re-run `enable`, when to re-sync this fork,
+  when to switch back to the official channel, and rollback.
+- **To update the laptop:** `omarchy update` (interactively — the nightly timer fails
+  on `sudo: a password is required` with no TTY), then
+  `sudo -n omarchy-apple-silicon-boot-check --boot-chain`.
+- **Is something new?** `pacman -Qu | grep -v '\[ignored\]'` must be empty for the
+  M5 packages; `[ignored]` lines for `omarchy`, `omarchy-settings`, `omarchy-mac`,
+  `omarchy-mac-boot` and `uboot-aurora` are intentional pins.
+- **Re-run `bash enable`** only when upstream's notes say "turned it on before <date>?
+  run enable once more", or when `pacman -Sl omarchy-m5` lists a package still in
+  `IgnorePkg`. It is idempotent.
+- **Sync this fork:** `git fetch upstream && git merge upstream/main && git push origin main`
+  (merge, never `git reset --hard` / `gh repo sync --force` — that drops these notes).
+
 ---
 
 <p align="center"><sub>Built on <a href="https://asahilinux.org">Asahi Linux</a>, <a href="https://github.com/aurora-silicon">Aurora Silicon</a> and <a href="https://github.com/omacom">omacom</a>.
